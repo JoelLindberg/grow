@@ -277,7 +277,7 @@
                                 <p class="text-xs text-[var(--text-muted)] mt-0.5 tabular-nums">
                                     <span>Sets: <span x-text="ex.completed_sets"></span> / <span x-text="ex.target_sets"></span></span>
                                     <span> &bull; <span x-text="ex.reps"></span> reps</span>
-                                    <span x-show="ex.weight > 0"> &bull; <span x-text="ex.weight"></span> kg</span>
+                                    <span x-show="ex.weight > 0"> &bull; <span x-text="window.growFormatDecimal(ex.weight)"></span> kg</span>
                                     <span x-show="ex.weight == 0"> &bull; Bodyweight</span>
                                 </p>
                             </div>
@@ -317,7 +317,7 @@
                             <span class="text-xs font-medium text-[var(--text-secondary)]">Weight (kg)</span>
                             <div class="flex items-center gap-1.5">
                                 <button type="button" @click="decrementWeight(ex)" class="counter-btn" aria-label="Decrease weight">-</button>
-                                <span class="w-12 text-center font-semibold text-base text-[var(--text-primary)]" x-text="ex.weight"></span>
+                                <span class="w-12 text-center font-semibold text-base text-[var(--text-primary)]" x-text="window.growFormatDecimal(ex.weight)"></span>
                                 <button type="button" @click="incrementWeight(ex)" class="counter-btn" aria-label="Increase weight">+</button>
                             </div>
                         </div>

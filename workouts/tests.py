@@ -232,7 +232,7 @@ class WorkoutWorkflowTests(TestCase):
         htmx_response = self.client.post(add_url, weighted_data, HTTP_HX_REQUEST="true")
         self.assertEqual(htmx_response.status_code, 200)
         self.assertContains(htmx_response, "Chest Pullover - Dumbbell")
-        self.assertContains(htmx_response, "14.5 kg")
+        self.assertContains(htmx_response, "14,5 kg")
 
         we2 = WorkoutExercise.objects.get(workout=workout, exercise=self.pullover)
         self.assertEqual(we2.target_weight_kg, Decimal("14.50"))
@@ -865,8 +865,8 @@ class WeightTrackingTests(TestCase):
 
         res = self.client.get(reverse("dashboard"))
         self.assertEqual(res.status_code, 200)
-        self.assertContains(res, "79.4 kg")
-        self.assertContains(res, "-0.6 kg")
+        self.assertContains(res, "79,4 kg")
+        self.assertContains(res, "-0,6 kg")
         self.assertContains(res, "dash-weight-fill")
 
     def test_log_weight_with_custom_timestamp_and_dashboard_redirect(self):
@@ -978,11 +978,11 @@ class WeightTrackingTests(TestCase):
             recorded_at=now - datetime.timedelta(days=2),
         )
 
-        # All range: 3 entries, net change -1.5 kg
+        # All range: 3 entries, net change -1,5 kg (European comma default)
         res_all = self.client.get(reverse("workouts:weight_trends") + "?range=all")
         self.assertEqual(res_all.status_code, 200)
-        self.assertContains(res_all, "76.5 kg")
-        self.assertContains(res_all, "-1.5 kg")
+        self.assertContains(res_all, "76,5 kg")
+        self.assertContains(res_all, "-1,5 kg")
         self.assertContains(res_all, "3 entries")
         self.assertContains(res_all, "<polyline")
 
@@ -991,11 +991,72 @@ class WeightTrackingTests(TestCase):
         self.assertEqual(res_7d.status_code, 200)
         self.assertContains(res_7d, "1 entry")
 
-        # 30d range: 2 entries (10 days ago and 2 days ago), change -0.7 kg
+        # 30d range: 2 entries (10 days ago and 2 days ago), change -0,7 kg
         res_30d = self.client.get(reverse("workouts:weight_trends") + "?range=30d")
         self.assertEqual(res_30d.status_code, 200)
         self.assertContains(res_30d, "2 entries")
-        self.assertContains(res_30d, "-0.7 kg")
+        self.assertContains(res_30d, "-0,7 kg")
+
+        # Switching profile preference to dot displays dot-formatted weights
+        self.user.profile.decimal_separator = "."
+        self.user.profile.save()
+        res_dot = self.client.get(reverse("workouts:weight_trends") + "?range=all")
+        self.assertEqual(res_dot.status_code, 200)
+        self.assertContains(res_dot, "76.5 kg")
+        self.assertContains(res_dot, "-1.5 kg")
+
+    def test_comma_and_dot_decimal_inputs_for_body_and_exercise_weights(self):
+        """Verify both comma (European) and dot decimal inputs work for body weight and exercise weight."""
+        # 1. Body weight entry with comma
+        res_add = self.client.post(
+            reverse("workouts:weight_add"),
+            {
+                "weight_kg": "74,25",
+                "recorded_at": "2026-04-01T08:00",
+                "notes": "Comma input",
+            },
+        )
+        self.assertRedirects(res_add, reverse("workouts:weight_trends"))
+        entry = WeightEntry.objects.filter(user=self.user, notes="Comma input").first()
+        self.assertIsNotNone(entry)
+        self.assertEqual(entry.weight_kg, Decimal("74.25"))
+
+        # 2. Exercise target weight with comma
+        workout = Workout.objects.create(user=self.user, name="Comma Test Workout")
+        ex = Exercise.objects.first()
+        ex_res = self.client.post(
+            reverse("workouts:workout_exercise_add", kwargs={"workout_id": workout.id}),
+            {
+                "exercise": ex.id,
+                "target_sets": 3,
+                "target_reps": 10,
+                "target_weight_kg": "12,5",
+            },
+            HTTP_HX_REQUEST="true",
+        )
+        self.assertEqual(ex_res.status_code, 200)
+        self.assertContains(ex_res, "12,5 kg")
+        we = WorkoutExercise.objects.get(workout=workout, exercise=ex)
+        self.assertEqual(we.target_weight_kg, Decimal("12.50"))
+
+        # 3. Workout session save with comma weight
+        save_res = self.client.post(
+            reverse("workouts:workout_save_session"),
+            {
+                "workout_id": workout.id,
+                "workout_name": workout.name,
+                "well_rested": "1",
+                "exercise_id": [str(we.id)],
+                "exercise_name": [ex.name],
+                "exercise_sets": ["3"],
+                "exercise_reps": ["10"],
+                "exercise_weight": ["12,5"],
+                "exercise_completed": [str(we.id)],
+            },
+        )
+        self.assertRedirects(save_res, reverse("workouts:workout_history"))
+        log = WorkoutLog.objects.filter(user=self.user, workout=workout).first()
+        self.assertEqual(log.exercise_data[0]["weight"], 12.5)
 
 
 class CoreExerciseSyncTests(TestCase):

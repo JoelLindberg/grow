@@ -42,6 +42,22 @@
     <!-- Alpine.js (Client reactivity, timers, counters) -->
     <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
 
+    <!-- User Decimal Formatting Helpers (Supports both ',' and '.' on input) -->
+    <script>
+        window.GROW_DECIMAL_SEP = '{{ USER_DECIMAL_SEPARATOR|default:","|escapejs }}';
+        window.growParseDecimal = function (val) {
+            if (val === null || val === undefined || val === '') return NaN;
+            return Number(String(val).trim().replace(',', '.'));
+        };
+        window.growFormatDecimal = function (num, sep) {
+            if (num === null || num === undefined || num === '' || Number.isNaN(Number(num))) return '';
+            var s = sep || window.GROW_DECIMAL_SEP || ',';
+            var rounded = Math.round(Number(num) * 100) / 100;
+            var str = String(rounded);
+            return s === ',' ? str.replace('.', ',') : str;
+        };
+    </script>
+
     {% block extra_head %}{% endblock %}
 </head>
 
@@ -113,6 +129,10 @@
                     <a href="{% url 'workouts:weight_trends' %}"
                         class="btn-gym px-3 text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)]">
                         Weight
+                    </a>
+                    <a href="{% url 'profile' %}"
+                        class="btn-gym px-3 text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)]">
+                        Profile
                     </a>
                 </nav>
                 {% endif %}
@@ -204,6 +224,13 @@
                 <a href="{% url 'workouts:weight_trends' %}"
                     class="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl flex items-center justify-between text-sm font-medium text-[var(--text-primary)] hover:bg-[var(--bg-surface-elevated)] transition-colors">
                     <span>Weight Tracking</span>
+                    <svg class="w-4 h-4 text-[var(--text-muted)]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" />
+                    </svg>
+                </a>
+                <a href="{% url 'profile' %}"
+                    class="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl flex items-center justify-between text-sm font-medium text-[var(--text-primary)] hover:bg-[var(--bg-surface-elevated)] transition-colors">
+                    <span>Profile Settings</span>
                     <svg class="w-4 h-4 text-[var(--text-muted)]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" />
                     </svg>

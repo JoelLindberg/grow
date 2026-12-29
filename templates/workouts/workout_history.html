@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load weight_filters %}
 
 {% block title %}Workout History — GROW{% endblock %}
 
@@ -132,7 +133,7 @@
                         </div>
                         <span class="text-[11px] font-mono text-[var(--text-muted)] tabular-nums shrink-0">
                             {{ item.sets }} &times; {{ item.reps }}
-                            {% if item.weight > 0 %}&bull; {{ item.weight }}kg{% else %}&bull; BW{% endif %}
+                            {% if item.weight > 0 %}&bull; {{ item.weight|fmt_dec:USER_DECIMAL_SEPARATOR }}kg{% else %}&bull; BW{% endif %}
                         </span>
                     </div>
                     {% endfor %}

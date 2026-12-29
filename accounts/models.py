@@ -15,6 +15,11 @@ class UserProfile(models.Model):
         ("sunday", "Sunday – Saturday"),
     ]
 
+    DECIMAL_SEPARATOR_CHOICES = [
+        (",", "Comma (75,5 kg — European)"),
+        (".", "Dot (75.5 kg — International)"),
+    ]
+
     user = models.OneToOneField(
         settings.AUTH_USER_MODEL,
         on_delete=models.CASCADE,
@@ -25,6 +30,12 @@ class UserProfile(models.Model):
         choices=WEEK_START_CHOICES,
         default="monday",
         help_text="Preferred start day of the week for schedule overview.",
+    )
+    decimal_separator = models.CharField(
+        max_length=1,
+        choices=DECIMAL_SEPARATOR_CHOICES,
+        default=",",
+        help_text="Preferred decimal separator for displaying weights (both comma and dot are accepted on input).",
     )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)

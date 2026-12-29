@@ -41,6 +41,10 @@
 * Weight Tracking
     - Allow the user to enter his/her weight at any point of time. Time can be altered by the user when entering the weight.
     - A graph view page should be available showing the weight trends.
+* Regional & Profile Settings (US & European Formats)
+    - Profile settings page (`/accounts/profile/`) supporting both US and European conventions, with **European defaults**:
+        - **Start of week**: Monday–Sunday (European default) or Sunday–Saturday (US).
+        - **Decimal separator**: Comma (`,`, European default) or dot (`.`, US/International) for weight display. Both `,` and `.` must always be accepted on input for body weight and exercise weights.
 
 ### 2. User Access & Authentication (Invite-Only)
 * **No Open Self-Service Registration**: To prevent platform abuse and eliminate spam management overhead, public registration is disabled initially.

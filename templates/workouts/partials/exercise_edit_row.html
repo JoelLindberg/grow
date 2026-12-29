@@ -1,3 +1,4 @@
+{% load weight_filters %}
 <!-- Inline Exercise Editor Row (HTMX Swap — Single-Layer Inset Panel) -->
 <div id="exercise-row-{{ workout_exercise.id }}"
     class="card-theme !border-[var(--border-active)] overflow-hidden">
@@ -9,7 +10,17 @@
         x-data="{
             sets: {{ workout_exercise.target_sets }},
             reps: {{ workout_exercise.target_reps }},
-            weight: {% if workout_exercise.target_weight_kg %}{{ workout_exercise.target_weight_kg }}{% else %}null{% endif %}
+            weight: '{% if workout_exercise.target_weight_kg %}{{ workout_exercise.target_weight_kg|fmt_dec:USER_DECIMAL_SEPARATOR|escapejs }}{% endif %}',
+            stepWeight(delta) {
+                var cur = window.growParseDecimal(this.weight);
+                if (Number.isNaN(cur) || cur < 0) cur = 0;
+                var next = Math.round((cur + delta) * 100) / 100;
+                if (next <= 0) {
+                    this.weight = '';
+                } else if (next <= 500) {
+                    this.weight = window.growFormatDecimal(next);
+                }
+            }
         }">
         {% csrf_token %}
         <input type="hidden" name="exercise" value="{{ workout_exercise.exercise.id }}">
@@ -61,11 +72,11 @@
                     <span class="text-[11px] text-[var(--text-muted)]">Blank or 0 for bodyweight</span>
                 </div>
                 <div class="flex items-center gap-1.5 shrink-0">
-                    <button type="button" @click="if (weight && weight >= 0.5) weight = Math.round((weight - 0.5) * 100) / 100; else if (weight && weight > 0) weight = 0;" class="counter-btn">-</button>
-                    <input type="number" name="target_weight_kg" x-model.number="weight" min="0" max="500" step="0.5"
+                    <button type="button" @click="stepWeight(-0.5)" class="counter-btn">-</button>
+                    <input type="text" name="target_weight_kg" x-model="weight" inputmode="decimal" autocomplete="off"
                         placeholder="BW"
                         class="input-gym !w-20 text-center font-semibold text-base !h-11 !py-1 !px-2">
-                    <button type="button" @click="weight = Math.round(((weight || 0) + 0.5) * 100) / 100" class="counter-btn">+</button>
+                    <button type="button" @click="stepWeight(0.5)" class="counter-btn">+</button>
                 </div>
             </div>
 
@@ -73,15 +84,15 @@
             <div class="flex items-center justify-between text-xs pt-0.5 tabular-nums">
                 <span class="text-[11px] text-[var(--text-muted)]">Presets:</span>
                 <div class="flex items-center gap-1.5 flex-wrap">
-                    <button type="button" @click="weight = null"
+                    <button type="button" @click="weight = ''"
                         :class="!weight ? 'badge-accent' : 'badge-neutral'"
                         class="px-2 py-0.5 rounded-md text-xs font-medium">
                         Bodyweight
                     </button>
-                    <button type="button" @click="weight = 5" class="px-2 py-0.5 rounded-md badge-neutral text-xs">5kg</button>
-                    <button type="button" @click="weight = 10" class="px-2 py-0.5 rounded-md badge-neutral text-xs">10kg</button>
-                    <button type="button" @click="weight = 15" class="px-2 py-0.5 rounded-md badge-neutral text-xs">15kg</button>
-                    <button type="button" @click="weight = 20" class="px-2 py-0.5 rounded-md badge-neutral text-xs">20kg</button>
+                    <button type="button" @click="weight = '5'" class="px-2 py-0.5 rounded-md badge-neutral text-xs">5kg</button>
+                    <button type="button" @click="weight = '10'" class="px-2 py-0.5 rounded-md badge-neutral text-xs">10kg</button>
+                    <button type="button" @click="weight = '15'" class="px-2 py-0.5 rounded-md badge-neutral text-xs">15kg</button>
+                    <button type="button" @click="weight = '20'" class="px-2 py-0.5 rounded-md badge-neutral text-xs">20kg</button>
                 </div>
             </div>
         </div>

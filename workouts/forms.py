@@ -9,6 +9,18 @@ from workouts.models import (
 )
 
 
+class FlexibleDecimalField(forms.DecimalField):
+    """
+    DecimalField that accepts both comma (',') and dot ('.') as the decimal separator
+    regardless of browser or server locale.
+    """
+
+    def to_python(self, value):
+        if isinstance(value, str):
+            value = value.strip().replace(",", ".")
+        return super().to_python(value)
+
+
 class WorkoutForm(forms.ModelForm):
     """
     Form for creating and editing a workout's title, description,
@@ -81,7 +93,22 @@ class WorkoutExerciseForm(forms.ModelForm):
     """
     Form for adding or editing an exercise within a workout.
     Provides touch-friendly controls for sets, reps, and weight (optional/bodyweight).
+    Accepts both comma and dot decimal separators for weight.
     """
+
+    target_weight_kg = FlexibleDecimalField(
+        max_digits=5,
+        decimal_places=2,
+        required=False,
+        widget=forms.TextInput(
+            attrs={
+                "class": "input-gym text-center font-bold text-lg",
+                "inputmode": "decimal",
+                "placeholder": "Bodyweight",
+                "id": "id_target_weight_kg",
+            }
+        ),
+    )
 
     class Meta:
         model = WorkoutExercise
@@ -114,16 +141,6 @@ class WorkoutExerciseForm(forms.ModelForm):
                     "id": "id_target_reps",
                 }
             ),
-            "target_weight_kg": forms.NumberInput(
-                attrs={
-                    "class": "input-gym text-center font-bold text-lg",
-                    "min": 0,
-                    "max": 500,
-                    "step": "0.5",
-                    "placeholder": "Bodyweight",
-                    "id": "id_target_weight_kg",
-                }
-            ),
         }
 
     def __init__(self, *args, **kwargs):
@@ -135,6 +152,10 @@ class WorkoutExerciseForm(forms.ModelForm):
         val = self.cleaned_data.get("target_weight_kg")
         if val is None or val == 0:
             return None
+        if val < 0:
+            raise forms.ValidationError("Weight cannot be negative.")
+        if val > 500:
+            raise forms.ValidationError("Weight must be 500 kg or less.")
         return val
 
 
@@ -205,7 +226,21 @@ class WorkoutLogForm(forms.ModelForm):
 class WeightEntryForm(forms.ModelForm):
     """
     Form for logging or editing a body weight measurement at any date/time.
+    Accepts both comma and dot decimal separators.
     """
+
+    weight_kg = FlexibleDecimalField(
+        max_digits=5,
+        decimal_places=2,
+        widget=forms.TextInput(
+            attrs={
+                "class": "input-gym text-center font-semibold text-base",
+                "inputmode": "decimal",
+                "placeholder": "75,0",
+                "required": True,
+            }
+        ),
+    )
 
     recorded_at = forms.DateTimeField(
         input_formats=[
@@ -228,17 +263,6 @@ class WeightEntryForm(forms.ModelForm):
         model = WeightEntry
         fields = ["weight_kg", "recorded_at", "notes"]
         widgets = {
-            "weight_kg": forms.NumberInput(
-                attrs={
-                    "class": "input-gym text-center font-semibold text-base",
-                    "min": "1",
-                    "max": "500",
-                    "step": "0.1",
-                    "inputmode": "decimal",
-                    "placeholder": "75.0",
-                    "required": True,
-                }
-            ),
             "notes": forms.TextInput(
                 attrs={
                     "class": "input-gym",

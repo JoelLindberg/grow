@@ -6,9 +6,17 @@
 <div class="space-y-6" x-data="{
     modalMode: 'add',
     formAction: '{% url 'workouts:weight_add' %}',
-    weightValue: {{ default_weight_value }},
+    weightValue: '{{ default_weight_value|escapejs }}',
     recordedAt: '{{ now_local_input }}',
     notes: '',
+    stepWeight(delta) {
+        var cur = window.growParseDecimal(this.weightValue);
+        if (Number.isNaN(cur)) cur = 75;
+        var next = Math.round((cur + delta) * 10) / 10;
+        if (next >= 1 && next <= 500) {
+            this.weightValue = window.growFormatDecimal(next);
+        }
+    },
     selectedPoint: {% if chart_data %}{{ chart_data.points|length|add:'-1' }}{% else %}-1{% endif %},
     points: [
         {% if chart_data %}
@@ -31,7 +39,7 @@
     openAddModal() {
         this.modalMode = 'add';
         this.formAction = '{% url 'workouts:weight_add' %}';
-        this.weightValue = {{ default_weight_value }};
+        this.weightValue = '{{ default_weight_value|escapejs }}';
         this.recordedAt = this.formatLocalNow();
         this.notes = '';
         var dialog = document.getElementById('weight-entry-modal');
@@ -42,7 +50,7 @@
     openEditModal(actionUrl, weightVal, recordedVal, notesVal) {
         this.modalMode = 'edit';
         this.formAction = actionUrl;
-        this.weightValue = Number(weightVal);
+        this.weightValue = String(weightVal);
         this.recordedAt = recordedVal;
         this.notes = notesVal || '';
         var dialog = document.getElementById('weight-entry-modal');
@@ -310,7 +318,7 @@
                 <div class="space-y-0.5 min-w-0">
                     <div class="flex items-center gap-2 flex-wrap tabular-nums">
                         <span class="text-base font-bold text-[var(--text-primary)]">
-                            {{ row.entry.weight_display }}
+                            {{ row.weight_display }}
                         </span>
                         {% if row.delta_display %}
                         <span class="text-[11px] font-medium px-1.5 py-0.5 rounded badge-neutral">
@@ -337,7 +345,7 @@
                     </button>
                     <form method="post" action="{% url 'workouts:weight_delete' row.entry.id %}"
                         class="inline m-0"
-                        onsubmit="return confirm('Delete this weight entry ({{ row.entry.weight_display }})?');">
+                        onsubmit="return confirm('Delete this weight entry ({{ row.weight_display }})?');">
                         {% csrf_token %}
                         <button type="submit"
                             class="btn-gym px-2.5 text-xs font-medium text-[var(--text-muted)] hover:text-[var(--status-danger)]"
@@ -392,13 +400,13 @@
                         </div>
                         <div class="flex items-center gap-1.5 shrink-0">
                             <button type="button"
-                                @click="if (weightValue > 1) weightValue = Math.round((Number(weightValue) - 0.1) * 10) / 10"
+                                @click="stepWeight(-0.1)"
                                 class="counter-btn" aria-label="Decrease weight">-</button>
-                            <input id="id_modal_weight_kg" type="number" name="weight_kg"
-                                x-model="weightValue" min="1" max="500" step="0.1" inputmode="decimal" required
+                            <input id="id_modal_weight_kg" type="text" name="weight_kg"
+                                x-model="weightValue" inputmode="decimal" autocomplete="off" required
                                 class="input-gym !w-24 text-center font-semibold text-base !h-11 !py-1 !px-2">
                             <button type="button"
-                                @click="if (weightValue < 500) weightValue = Math.round((Number(weightValue) + 0.1) * 10) / 10"
+                                @click="stepWeight(0.1)"
                                 class="counter-btn" aria-label="Increase weight">+</button>
                         </div>
                     </div>

@@ -1,3 +1,4 @@
+{% load weight_filters %}
 <!-- Dynamic Exercise List (HTMX Swapped) -->
 <div id="workout-exercise-list" class="space-y-3.5">
 
@@ -60,7 +61,7 @@
                             </span>
                             {% else %}
                             <span class="font-semibold badge-accent px-2.5 py-0.5 rounded-md">
-                                {{ we.weight_display }}
+                                {{ we.target_weight_kg|fmt_weight:USER_DECIMAL_SEPARATOR }}
                             </span>
                             {% endif %}
                         </div>

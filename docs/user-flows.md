@@ -110,6 +110,15 @@ There is no separate **Edit Workouts** overview page—workouts are managed dire
     - Edit or delete recorded entries from the history list below the graph.
 
 
+## Profile Settings (US & European Formats)
+
+1. Open **Profile** / **Profile Settings** (`/accounts/profile/`) from the navigation menu.
+2. Configure regional preferences (defaults are European):
+    - **Start of the Week**: `Monday – Sunday` (European default) or `Sunday – Saturday` (US).
+    - **Decimal Separator**: Comma `,` (European default, e.g. `75,5 kg`) or dot `.` (US/International, e.g. `75.5 kg`) for displaying weights across the app.
+3. Both `,` and `.` are always accepted when entering body weight or exercise weights regardless of the selected display preference.
+
+
 ## User Invitation & Onboarding (Invite-Only)
 Intended workflow for inviting a new member:
 

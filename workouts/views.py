@@ -258,17 +258,28 @@ def dashboard_view(request):
     recent_logs = all_logs.order_by("-date", "-completed_at")[:5]
 
     # Weight Tracking summary for dashboard widget
+    sep = _get_user_decimal_separator(request.user)
     recent_weight_entries = list(
         WeightEntry.objects.filter(user=request.user).order_by("-recorded_at", "-id")[:14]
     )
     weight_entry_count = WeightEntry.objects.filter(user=request.user).count()
     latest_weight_entry = recent_weight_entries[0] if recent_weight_entries else None
     previous_weight_entry = recent_weight_entries[1] if len(recent_weight_entries) > 1 else None
+    latest_weight_display = (
+        f"{_format_weight_number(latest_weight_entry.weight_kg, sep)} kg"
+        if latest_weight_entry
+        else None
+    )
+    default_weight_value = (
+        _format_weight_number(latest_weight_entry.weight_kg, sep)
+        if latest_weight_entry
+        else "75"
+    )
     weight_delta_display = None
     weight_delta_direction = "flat"
     if latest_weight_entry and previous_weight_entry:
         delta = latest_weight_entry.weight_kg - previous_weight_entry.weight_kg
-        weight_delta_display = _format_weight_delta(delta)
+        weight_delta_display = _format_weight_delta(delta, sep)
         if delta > 0:
             weight_delta_direction = "up"
         elif delta < 0:
@@ -302,6 +313,8 @@ def dashboard_view(request):
             "completion_rate": completion_rate,
             "recent_logs": recent_logs,
             "latest_weight_entry": latest_weight_entry,
+            "latest_weight_display": latest_weight_display,
+            "default_weight_value": default_weight_value,
             "weight_entry_count": weight_entry_count,
             "weight_delta_display": weight_delta_display,
             "weight_delta_direction": weight_delta_direction,
@@ -871,13 +884,18 @@ def workout_save_session_view(request):
             str(exercise_ids[idx]) in exercise_completed
             or f"completed_{exercise_ids[idx]}" in request.POST
         )
+        raw_weight = exercise_weights[idx].strip().replace(",", ".") if idx < len(exercise_weights) and exercise_weights[idx] else ""
+        try:
+            parsed_weight = float(raw_weight) if raw_weight else 0
+        except ValueError:
+            parsed_weight = 0
         snapshot.append(
             {
                 "id": exercise_ids[idx] if idx < len(exercise_ids) else None,
                 "name": exercise_names[idx],
                 "sets": int(exercise_sets[idx]) if idx < len(exercise_sets) and exercise_sets[idx].isdigit() else 3,
                 "reps": int(exercise_reps[idx]) if idx < len(exercise_reps) and exercise_reps[idx].isdigit() else 10,
-                "weight": float(exercise_weights[idx]) if idx < len(exercise_weights) and exercise_weights[idx] else 0,
+                "weight": parsed_weight,
                 "completed": ex_completed,
             }
         )
@@ -1185,18 +1203,29 @@ WEIGHT_RANGE_OPTIONS = [
 ]
 
 
-def _format_weight_number(value):
+def _get_user_decimal_separator(user):
+    """Return the user's preferred decimal separator (',' or '.'), defaulting to ','."""
+    profile = getattr(user, "profile", None)
+    if profile is not None and profile.decimal_separator in (",", "."):
+        return profile.decimal_separator
+    return ","
+
+
+def _format_weight_number(value, sep=","):
     """Format a numeric weight value without unnecessary trailing zeros."""
-    return f"{float(value):.2f}".rstrip("0").rstrip(".")
+    text = f"{float(value):.2f}".rstrip("0").rstrip(".")
+    if sep == ",":
+        text = text.replace(".", ",")
+    return text
 
 
-def _format_weight_delta(delta):
-    """Format a signed weight delta in kg (e.g. '+0.5 kg', '-1.2 kg', '0 kg')."""
+def _format_weight_delta(delta, sep=","):
+    """Format a signed weight delta in kg (e.g. '+0,5 kg', '-1,2 kg', '0 kg')."""
     val = float(delta)
     if abs(val) < 0.005:
         return "0 kg"
     sign = "+" if val > 0 else "-"
-    formatted = _format_weight_number(abs(val))
+    formatted = _format_weight_number(abs(val), sep)
     return f"{sign}{formatted} kg"
 
 
@@ -1258,7 +1287,7 @@ def _build_weight_sparkline(entries, width=240, height=56):
     }
 
 
-def _build_weight_chart_data(entries, width=600, height=230):
+def _build_weight_chart_data(entries, width=600, height=230, sep=","):
     """
     Build responsive SVG chart geometry for the Weight Trends graph page.
     Expects `entries` ordered chronologically ascending.
@@ -1301,10 +1330,13 @@ def _build_weight_chart_data(entries, width=600, height=230):
         ratio = i / (num_ticks - 1)
         val = y_max - (ratio * y_span)
         y_pos = pad_top + (ratio * plot_h)
+        tick_label = f"{val:.1f}"
+        if sep == ",":
+            tick_label = tick_label.replace(".", ",")
         y_ticks.append(
             {
                 "y": round(y_pos, 1),
-                "label": f"{val:.1f}",
+                "label": tick_label,
             }
         )
 
@@ -1324,14 +1356,15 @@ def _build_weight_chart_data(entries, width=600, height=230):
 
         y = pad_top + (1.0 - ((weights[idx] - y_min) / y_span)) * plot_h
         local_dt = timezone.localtime(entry.recorded_at)
+        weight_num_str = _format_weight_number(entry.weight_kg, sep)
         points.append(
             {
                 "index": idx,
                 "id": entry.id,
                 "x": round(x, 1),
                 "y": round(y, 1),
-                "weight_kg": _format_weight_number(entry.weight_kg),
-                "weight_display": entry.weight_display,
+                "weight_kg": weight_num_str,
+                "weight_display": f"{weight_num_str} kg",
                 "date_label": local_dt.strftime("%b %d, %Y"),
                 "short_date": local_dt.strftime("%b %d"),
                 "time_label": local_dt.strftime("%H:%M"),
@@ -1429,8 +1462,9 @@ def weight_trends_view(request):
         cutoff = timezone.now() - datetime.timedelta(days=range_days)
         filtered_qs = filtered_qs.filter(recorded_at__gte=cutoff)
 
+    sep = _get_user_decimal_separator(request.user)
     chronological_entries = list(filtered_qs.order_by("recorded_at", "id"))
-    chart_data = _build_weight_chart_data(chronological_entries)
+    chart_data = _build_weight_chart_data(chronological_entries, sep=sep)
 
     # Summary statistics for the selected range
     current_weight_display = "—"
@@ -1442,11 +1476,11 @@ def weight_trends_view(request):
     if chronological_entries:
         first_entry = chronological_entries[0]
         last_entry = chronological_entries[-1]
-        current_weight_display = last_entry.weight_display
+        current_weight_display = f"{_format_weight_number(last_entry.weight_kg, sep)} kg"
 
         if len(chronological_entries) >= 2:
             net_delta = last_entry.weight_kg - first_entry.weight_kg
-            change_display = _format_weight_delta(net_delta)
+            change_display = _format_weight_delta(net_delta, sep)
             if net_delta > 0:
                 change_direction = "up"
             elif net_delta < 0:
@@ -1455,8 +1489,8 @@ def weight_trends_view(request):
             change_display = "0 kg"
 
         weights_list = [e.weight_kg for e in chronological_entries]
-        min_weight_display = f"{_format_weight_number(min(weights_list))} kg"
-        max_weight_display = f"{_format_weight_number(max(weights_list))} kg"
+        min_weight_display = f"{_format_weight_number(min(weights_list), sep)} kg"
+        max_weight_display = f"{_format_weight_number(max(weights_list), sep)} kg"
 
     # Build history list (newest first) with delta vs immediately preceding entry
     history_rows = []
@@ -1466,16 +1500,18 @@ def weight_trends_view(request):
         delta_direction = "flat"
         if prev_entry is not None:
             diff = entry.weight_kg - prev_entry.weight_kg
-            delta_display = _format_weight_delta(diff)
+            delta_display = _format_weight_delta(diff, sep)
             if diff > 0:
                 delta_direction = "up"
             elif diff < 0:
                 delta_direction = "down"
         local_dt = timezone.localtime(entry.recorded_at)
+        weight_num_str = _format_weight_number(entry.weight_kg, sep)
         history_rows.append(
             {
                 "entry": entry,
-                "weight_value": _format_weight_number(entry.weight_kg),
+                "weight_value": weight_num_str,
+                "weight_display": f"{weight_num_str} kg",
                 "recorded_input": local_dt.strftime("%Y-%m-%dT%H:%M"),
                 "date_display": local_dt.strftime("%b %d, %Y"),
                 "time_display": local_dt.strftime("%H:%M"),
@@ -1488,7 +1524,7 @@ def weight_trends_view(request):
     history_rows.reverse()
 
     default_weight_value = (
-        _format_weight_number(overall_latest.weight_kg) if overall_latest else "75"
+        _format_weight_number(overall_latest.weight_kg, sep) if overall_latest else "75"
     )
     now_local_input = timezone.localtime(timezone.now()).strftime("%Y-%m-%dT%H:%M")
 
@@ -1534,7 +1570,8 @@ def weight_add_view(request):
         entry = form.save(commit=False)
         entry.user = request.user
         entry.save()
-        messages.success(request, f"Logged weight: {entry.weight_display}.")
+        sep = _get_user_decimal_separator(request.user)
+        messages.success(request, f"Logged weight: {_format_weight_number(entry.weight_kg, sep)} kg.")
     else:
         error_texts = []
         for field_errors in form.errors.values():

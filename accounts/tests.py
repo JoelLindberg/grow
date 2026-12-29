@@ -124,3 +124,45 @@ class ProtectedPageExampleTests(TestCase):
 
         # 3. Assert member user context is present
         self.assertEqual(response.context["user"].username, "gym_user")
+
+
+class ProfileSettingsViewTests(TestCase):
+    """Tests for user profile preferences (week start day and decimal separator)."""
+
+    def setUp(self):
+        self.user = User.objects.create_user(
+            username="euro_member",
+            password="StrongPassword123!",
+        )
+        self.profile_url = reverse("profile")
+
+    def test_profile_defaults_are_european(self):
+        profile = self.user.profile
+        self.assertEqual(profile.week_start_day, "monday")
+        self.assertEqual(profile.decimal_separator, ",")
+
+    def test_profile_page_requires_login(self):
+        res = self.client.get(self.profile_url)
+        self.assertEqual(res.status_code, 302)
+        self.assertIn(reverse("login"), res.url)
+
+    def test_profile_page_updates_preferences(self):
+        self.client.force_login(self.user)
+        res = self.client.get(self.profile_url)
+        self.assertEqual(res.status_code, 200)
+        self.assertTemplateUsed(res, "accounts/profile.html")
+        self.assertContains(res, "Profile Settings")
+        self.assertContains(res, "Decimal Separator")
+
+        post_res = self.client.post(
+            self.profile_url,
+            {
+                "week_start_day": "sunday",
+                "decimal_separator": ".",
+            },
+        )
+        self.assertRedirects(post_res, self.profile_url)
+
+        self.user.profile.refresh_from_db()
+        self.assertEqual(self.user.profile.week_start_day, "sunday")
+        self.assertEqual(self.user.profile.decimal_separator, ".")

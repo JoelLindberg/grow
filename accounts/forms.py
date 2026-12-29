@@ -1,6 +1,8 @@
 from django import forms
 from django.contrib.auth.forms import AuthenticationForm
 
+from accounts.models import UserProfile
+
 
 class GymAuthenticationForm(AuthenticationForm):
     """
@@ -33,3 +35,17 @@ class GymAuthenticationForm(AuthenticationForm):
             }
         ),
     )
+
+
+class UserProfileForm(forms.ModelForm):
+    """
+    Form for editing user preferences (start of week and decimal separator).
+    """
+
+    class Meta:
+        model = UserProfile
+        fields = ["week_start_day", "decimal_separator"]
+        widgets = {
+            "week_start_day": forms.Select(attrs={"class": "input-gym cursor-pointer"}),
+            "decimal_separator": forms.Select(attrs={"class": "input-gym cursor-pointer"}),
+        }

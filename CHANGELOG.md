@@ -27,6 +27,9 @@ and this project adheres to a simple Major.Minor versioning scheme.
 - **Core Exercise Catalog & Sync**:
   - Repo-managed exercises in `workouts/data/core_exercises.json` with stable `slug`, `is_core`, and `secondary_muscle_groups`.
   - Idempotent sync via `python manage.py sync_exercises` or the **Sync Core Exercises** button in Django Admin.
+- **Profile Settings & Regional Formats**:
+  - Added `/accounts/profile/` with **Start of the Week** (`Monday – Sunday` default / `Sunday – Saturday`) and **Decimal Separator** (`,` default / `.`) for European and US users.
+  - All body weight and exercise weight inputs accept both `,` and `.` regardless of locale or display setting.
 - **UI & Polish**:
   - Icon-only Light/Dark theme toggle and instant menu reveals (removed sluggish `backdrop-filter` transitions).
 - **Environment & Deployment**:
