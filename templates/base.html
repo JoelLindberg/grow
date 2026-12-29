@@ -117,11 +117,11 @@
                 </nav>
                 {% endif %}
 
-                <!-- Light / Dark Theme Toggle (Min 44x44px target) -->
+                <!-- Light / Dark Theme Toggle (Icon-only, Min 44x44px target) -->
                 <button type="button" @click="toggleTheme()"
-                    class="btn-gym btn-secondary-gym px-2.5 text-xs font-medium gap-1.5"
+                    class="btn-gym btn-secondary-gym p-2.5"
                     :title="theme === 'dark' ? 'Switch to Light theme' : 'Switch to Dark theme'"
-                    aria-label="Toggle color theme">
+                    :aria-label="theme === 'dark' ? 'Switch to Light theme' : 'Switch to Dark theme'">
                     <!-- Sun icon (shown in Dark mode to switch to Light) -->
                     <svg x-show="theme === 'dark'" class="w-4 h-4 text-[var(--text-secondary)]" fill="none" viewBox="0 0 24 24" stroke="currentColor" style="display: none;">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
@@ -132,7 +132,6 @@
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                             d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" />
                     </svg>
-                    <span class="hidden md:inline capitalize" x-text="theme">Light</span>
                 </button>
 
                 {% if user.is_authenticated %}

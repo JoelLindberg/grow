@@ -16,13 +16,19 @@ and this project adheres to a simple Major.Minor versioning scheme.
 - **Authentication & Profiles**: Account registration, login, logout, and profile management (`accounts`).
 - **Workout Logging & Scheduling**:
   - `Workout`, `WorkoutExercise`, `WorkoutSchedule`, and `WorkoutLog` models.
-  - Interactive workout routine editor with Alpine.js set and rep counter.
-  - Quick-logging interface at `/workouts/today/`.
-  - Workout history log at `/workouts/history/`.
-  - Weekly and daily split scheduling views.
-- **Database Migrations (`workouts`)**:
-  - `0001_initial`: Core tables for exercises, workouts, and schedules.
-  - `0002_seed_home_exercises`: Seed library of bodyweight and kettlebell exercises.
+  - Streamlined dashboard with **Weekly Schedule** (today's workout + Start Workout) at the top, inline **Workouts** list, and a getting-started banner for new users.
+  - **Edit Workout** view with auto-saving Mon–Sun **Schedule Days** and a free-text searchable exercise picker (filters by name, primary, and secondary muscle groups).
+  - Active workout session at `/workouts/today/` (Skip/Postpone/Done bar) leading to the **Save Workout Session** page (`/workouts/today/finish/`) with editable date & time.
+  - Inline **Weekly Schedule** management (add/remove directly on each day card) and workout history at `/workouts/history/`.
+- **Weight Tracking**:
+  - `WeightEntry` model with editable measurement timestamps (`recorded_at`).
+  - Dashboard **Weight** widget with latest value, delta, sparkline, and quick-log modal.
+  - **Weight Trends** graph page (`/workouts/weight/`) with range filters (`7D`, `30D`, `90D`, `1Y`, `All`) and entry edit/delete.
+- **Core Exercise Catalog & Sync**:
+  - Repo-managed exercises in `workouts/data/core_exercises.json` with stable `slug`, `is_core`, and `secondary_muscle_groups`.
+  - Idempotent sync via `python manage.py sync_exercises` or the **Sync Core Exercises** button in Django Admin.
+- **UI & Polish**:
+  - Icon-only Light/Dark theme toggle and instant menu reveals (removed sluggish `backdrop-filter` transitions).
 - **Environment & Deployment**:
   - Production security defaults (fail-closed `DEBUG=False` and secret key validation).
   - Configurable `STATIC_ROOT`, `CSRF_TRUSTED_ORIGINS`, and `ENV_FILE`.
