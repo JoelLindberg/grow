@@ -173,6 +173,7 @@ body {
 }
 
 .card-theme-glass {
+  background: var(--bg-modal-glass);
   border-radius: 1.25rem;
 }
 

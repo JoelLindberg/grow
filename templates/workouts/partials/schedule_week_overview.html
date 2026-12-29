@@ -154,7 +154,7 @@
                     </div>
 
                     {% if user_workouts %}
-                    <form x-show="showQuickAdd" x-transition style="display: none;"
+                    <form x-show="showQuickAdd" style="display: none;"
                         method="post" action="{% url 'workouts:schedule_day_workout_add' day.day_index %}"
                         class="pt-2 border-t border-[var(--border-subtle)] flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
                         {% csrf_token %}

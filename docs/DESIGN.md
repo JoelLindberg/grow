@@ -12,6 +12,7 @@ GROW is a mobile-first Progressive Web App (PWA) designed to feel like a **nativ
 - **No Neon or Harsh Glow Orbs**: Do not use large blurred background blobs (`blur-3xl` neon circles), multi-stop gradient text headings, or glowing neon borders.
 - **No Harsh High-Contrast Dark Mode**: Avoid pitch-black (`#000000`) backgrounds paired with oversaturated neon accents.
 - **No Visual Clutter**: Avoid decorative pill badges, excessive metadata, harsh drop shadows, or dense walls of text.
+- **No Sluggish Reveal Animations**: Avoid CSS/Alpine enter and leave animations (`x-transition`, opacity fades, or slide-in transforms) on menus, sheets, modals, and expandable panels. On mobile browsers (especially WebKit/iOS Safari), animating `opacity` or `transform` on an ancestor of a `backdrop-filter` glass surface creates an isolated Backdrop Root that defers the blur effect until the animation finishes, causing a visible two-step pop-in. Instant reveals feel snappier and avoid competing with native mobile animation engines.
 
 ---
 
@@ -119,5 +120,11 @@ To ensure that every user action and its resulting feedback occur in the same vi
 - Focused creation and selection flows (such as `"+ Add Exercise"` in the Workout Editor) use native HTML `<dialog closedby="any" class="modal-glass">` elements opened via `.showModal()`.
 - Modal surfaces use crystallized Liquid Glass (`backdrop-filter: blur(28px) saturate(200%)`, specular edge border, and a blurred translucent `::backdrop`) with `max-height: 90dvh` so forms remain scrollable and legible across mobile and desktop viewports.
 - Submitting a modal action via HTMX automatically updates the underlying list (placing newly added exercises at the top of the list) and closes the modal so the user immediately sees the result of their action without scrolling.
+
+### 5. Motion & Transitions: Instant Reveals Over Native-Style Animations
+- **Instant Show/Hide**: Navigation menus (such as `#mobile-glass-menu`), modals, and collapsible panels must appear and dismiss **instantly** without `x-transition` fade/slide durations.
+- **Why**: GROW prioritizes perceived responsiveness and single-frame clarity over emulating native iOS/Android spring animations. Removing reveal animations eliminates frame delay on mobile devices and prevents `backdrop-filter` layers from rendering in two steps (outline first, frosted blur second) due to CSS Backdrop Root isolation during `opacity`/`transform` transitions.
+- **Floating Glass Sheet Legibility**: Floating overlays that sit directly over page typography (`.card-theme-glass` and `.modal-glass`) use the higher-opacity `--bg-modal-glass` surface token so menu items remain immediately legible in a single frame.
+- **Permitted Micro-Feedback**: Short, non-blocking tactile feedback on direct interaction (such as `:active` button scale on `.btn-gym`/`.counter-btn` and subtle color transitions on focus/hover) is fine as long as it never delays showing or hiding content or animates a `backdrop-filter` container.
 
 
