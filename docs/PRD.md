@@ -38,6 +38,9 @@
     - Foods that (when combined) make up full amino acid chains
     - Protein calculation per meal
     - Protein calculation per day
+* Weight Tracking
+    - Allow the user to enter his/her weight at any point of time. Time can be altered by the user when entering the weight.
+    - A graph view page should be available showing the weight trends.
 
 ### 2. User Access & Authentication (Invite-Only)
 * **No Open Self-Service Registration**: To prevent platform abuse and eliminate spam management overhead, public registration is disabled initially.
@@ -49,3 +52,9 @@
     - Time-limited validity (e.g., expires after 48–72 hours).
     - Single-use policy: token is invalidated immediately upon successful registration.
     - Bound to the invited email address.
+
+### 3. Background AI processing
+
+* Should look at the workouts performed, weight and meal planning and provide feedback.
+* Runs once a day and provides the feedback as a notification.
+* AI implementation: To be determined

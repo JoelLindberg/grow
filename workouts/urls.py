@@ -24,6 +24,12 @@ urlpatterns = [
     path("today/save/", views.workout_save_session_view, name="workout_save_session"),
     path("history/", views.workout_history_view, name="workout_history"),
 
+    # Weight Tracking & Trends Graph (PRD: Weight Tracking)
+    path("weight/", views.weight_trends_view, name="weight_trends"),
+    path("weight/add/", views.weight_add_view, name="weight_add"),
+    path("weight/<int:entry_id>/edit/", views.weight_edit_view, name="weight_edit"),
+    path("weight/<int:entry_id>/delete/", views.weight_delete_view, name="weight_delete"),
+
     # Workout Schedule & Weekly Calendar (PRD & User Flows — Workouts are scheduled, not exercises)
     path("schedule/", views.schedule_week_view, name="schedule"),
     path("schedule/settings/week-start/", views.schedule_week_start_preference_view, name="schedule_week_start"),

@@ -1,5 +1,12 @@
 from django import forms
-from workouts.models import Exercise, Workout, WorkoutExercise, WorkoutLog, WorkoutSchedule
+from workouts.models import (
+    Exercise,
+    WeightEntry,
+    Workout,
+    WorkoutExercise,
+    WorkoutLog,
+    WorkoutSchedule,
+)
 
 
 class WorkoutForm(forms.ModelForm):
@@ -193,6 +200,61 @@ class WorkoutLogForm(forms.ModelForm):
                 }
             ),
         }
+
+
+class WeightEntryForm(forms.ModelForm):
+    """
+    Form for logging or editing a body weight measurement at any date/time.
+    """
+
+    recorded_at = forms.DateTimeField(
+        input_formats=[
+            "%Y-%m-%dT%H:%M",
+            "%Y-%m-%dT%H:%M:%S",
+            "%Y-%m-%d %H:%M",
+            "%Y-%m-%d %H:%M:%S",
+        ],
+        widget=forms.DateTimeInput(
+            format="%Y-%m-%dT%H:%M",
+            attrs={
+                "type": "datetime-local",
+                "class": "input-gym",
+                "required": True,
+            },
+        ),
+    )
+
+    class Meta:
+        model = WeightEntry
+        fields = ["weight_kg", "recorded_at", "notes"]
+        widgets = {
+            "weight_kg": forms.NumberInput(
+                attrs={
+                    "class": "input-gym text-center font-semibold text-base",
+                    "min": "1",
+                    "max": "500",
+                    "step": "0.1",
+                    "inputmode": "decimal",
+                    "placeholder": "75.0",
+                    "required": True,
+                }
+            ),
+            "notes": forms.TextInput(
+                attrs={
+                    "class": "input-gym",
+                    "placeholder": "Optional note (e.g., morning fasted)...",
+                    "maxlength": "200",
+                }
+            ),
+        }
+
+    def clean_weight_kg(self):
+        val = self.cleaned_data.get("weight_kg")
+        if val is None or val <= 0:
+            raise forms.ValidationError("Weight must be greater than 0 kg.")
+        if val > 500:
+            raise forms.ValidationError("Weight must be 500 kg or less.")
+        return val
 
 
 # Backward compatibility aliases

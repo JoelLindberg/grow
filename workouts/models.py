@@ -367,6 +367,49 @@ class WorkoutLog(models.Model):
         return f"{self.workout_name} on {self.date} ({self.status}) - {self.user.username}"
 
 
+class WeightEntry(models.Model):
+    """
+    Body weight measurement logged by a user at a specific point in time.
+    Users can log their weight at any time and adjust the recorded timestamp.
+    """
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="weight_entries",
+    )
+    weight_kg = models.DecimalField(
+        max_digits=5,
+        decimal_places=2,
+        help_text="Body weight in kilograms.",
+    )
+    recorded_at = models.DateTimeField(
+        default=timezone.now,
+        db_index=True,
+        help_text="Date and time when the weight was measured.",
+    )
+    notes = models.CharField(
+        max_length=200,
+        blank=True,
+        default="",
+        help_text="Optional context note (e.g., morning fasted, post-workout).",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-recorded_at", "-id"]
+        verbose_name = "Weight Entry"
+        verbose_name_plural = "Weight Entries"
+
+    @property
+    def weight_display(self):
+        formatted = f"{self.weight_kg:.2f}".rstrip("0").rstrip(".")
+        return f"{formatted} kg"
+
+    def __str__(self):
+        return f"{self.user.username} - {self.weight_display} ({self.recorded_at:%Y-%m-%d %H:%M})"
+
+
 # Backward compatibility aliases
 WorkoutPlan = Workout
 PlanExercise = WorkoutExercise

@@ -1,3 +1,4 @@
+import datetime
 from decimal import Decimal
 
 from django.contrib.auth import get_user_model
@@ -10,6 +11,7 @@ from accounts.models import UserProfile
 from workouts.models import (
     Exercise,
     PlanExercise,
+    WeightEntry,
     Workout,
     WorkoutExercise,
     WorkoutLog,
@@ -725,3 +727,191 @@ class WorkoutExecutionAndResultTrackingTests(TestCase):
         self.assertContains(res, "Fatigue Logged")
         self.assertContains(res, "All Goals Completed")
         self.assertContains(res, "Tired hamstrings")
+
+
+class WeightTrackingTests(TestCase):
+    """
+    Tests for Weight Tracking:
+    - WeightEntry model & display formatting
+    - Logging weight at any custom date/time
+    - Editing and deleting weight entries with user isolation
+    - Dashboard Weight widget (latest weight, delta, sparkline, quick log)
+    - Weight Trends graph view (0, 1, multiple entries, range filters)
+    """
+
+    def setUp(self):
+        self.client = Client()
+        self.user = User.objects.create_user(username="weight_user", password="StrongPassword123!")
+        self.other_user = User.objects.create_user(username="other_user", password="StrongPassword123!")
+        self.client.login(username="weight_user", password="StrongPassword123!")
+
+    def test_weight_entry_model_display_and_ordering(self):
+        now = timezone.now()
+        older = WeightEntry.objects.create(
+            user=self.user,
+            weight_kg=Decimal("76.00"),
+            recorded_at=now - datetime.timedelta(days=2),
+        )
+        newer = WeightEntry.objects.create(
+            user=self.user,
+            weight_kg=Decimal("75.25"),
+            recorded_at=now,
+        )
+        self.assertEqual(older.weight_display, "76 kg")
+        self.assertEqual(newer.weight_display, "75.25 kg")
+
+        entries = list(WeightEntry.objects.filter(user=self.user))
+        self.assertEqual(entries[0].id, newer.id)
+        self.assertEqual(entries[1].id, older.id)
+
+    def test_dashboard_weight_widget_empty_and_populated(self):
+        res_empty = self.client.get(reverse("dashboard"))
+        self.assertEqual(res_empty.status_code, 200)
+        self.assertContains(res_empty, "No weight entries yet")
+        self.assertContains(res_empty, reverse("workouts:weight_trends"))
+
+        now = timezone.now()
+        WeightEntry.objects.create(
+            user=self.user,
+            weight_kg=Decimal("80.00"),
+            recorded_at=now - datetime.timedelta(days=3),
+        )
+        WeightEntry.objects.create(
+            user=self.user,
+            weight_kg=Decimal("79.40"),
+            recorded_at=now,
+        )
+
+        res = self.client.get(reverse("dashboard"))
+        self.assertEqual(res.status_code, 200)
+        self.assertContains(res, "79.4 kg")
+        self.assertContains(res, "-0.6 kg")
+        self.assertContains(res, "dash-weight-fill")
+
+    def test_log_weight_with_custom_timestamp_and_dashboard_redirect(self):
+        custom_time = "2026-01-15T07:45"
+        res = self.client.post(
+            reverse("workouts:weight_add"),
+            {
+                "weight_kg": "74.8",
+                "recorded_at": custom_time,
+                "notes": "Morning fasted",
+                "next": "dashboard",
+            },
+        )
+        self.assertRedirects(res, reverse("dashboard"))
+
+        entry = WeightEntry.objects.filter(user=self.user).first()
+        self.assertIsNotNone(entry)
+        self.assertEqual(entry.weight_kg, Decimal("74.80"))
+        self.assertEqual(entry.recorded_at.year, 2026)
+        self.assertEqual(entry.recorded_at.month, 1)
+        self.assertEqual(entry.recorded_at.day, 15)
+        self.assertEqual(entry.recorded_at.hour, 7)
+        self.assertEqual(entry.recorded_at.minute, 45)
+        self.assertEqual(entry.notes, "Morning fasted")
+
+    def test_log_weight_invalid_values_rejected(self):
+        res = self.client.post(
+            reverse("workouts:weight_add"),
+            {
+                "weight_kg": "-5",
+                "recorded_at": "2026-01-15T08:00",
+            },
+        )
+        self.assertRedirects(res, reverse("workouts:weight_trends"))
+        self.assertEqual(WeightEntry.objects.filter(user=self.user).count(), 0)
+
+    def test_edit_and_delete_weight_entry_with_user_isolation(self):
+        entry = WeightEntry.objects.create(
+            user=self.user,
+            weight_kg=Decimal("77.50"),
+            recorded_at=timezone.now(),
+            notes="Initial",
+        )
+        other_entry = WeightEntry.objects.create(
+            user=self.other_user,
+            weight_kg=Decimal("90.00"),
+            recorded_at=timezone.now(),
+        )
+
+        # Edit own entry
+        res_edit = self.client.post(
+            reverse("workouts:weight_edit", args=[entry.id]),
+            {
+                "weight_kg": "76.9",
+                "recorded_at": "2026-02-01T09:15",
+                "notes": "Corrected",
+            },
+        )
+        self.assertRedirects(res_edit, reverse("workouts:weight_trends"))
+        entry.refresh_from_db()
+        self.assertEqual(entry.weight_kg, Decimal("76.90"))
+        self.assertEqual(entry.recorded_at.month, 2)
+        self.assertEqual(entry.notes, "Corrected")
+
+        # Cannot edit or delete another user's entry
+        res_other_edit = self.client.post(
+            reverse("workouts:weight_edit", args=[other_entry.id]),
+            {"weight_kg": "88.0", "recorded_at": "2026-02-01T09:15"},
+        )
+        self.assertEqual(res_other_edit.status_code, 404)
+
+        res_other_del = self.client.post(
+            reverse("workouts:weight_delete", args=[other_entry.id])
+        )
+        self.assertEqual(res_other_del.status_code, 404)
+        self.assertTrue(WeightEntry.objects.filter(id=other_entry.id).exists())
+
+        # Delete own entry
+        res_del = self.client.post(reverse("workouts:weight_delete", args=[entry.id]))
+        self.assertRedirects(res_del, reverse("workouts:weight_trends"))
+        self.assertFalse(WeightEntry.objects.filter(id=entry.id).exists())
+
+    def test_weight_trends_graph_and_range_filtering(self):
+        # Empty state
+        res_empty = self.client.get(reverse("workouts:weight_trends"))
+        self.assertEqual(res_empty.status_code, 200)
+        self.assertContains(res_empty, "No weight entries yet")
+
+        now = timezone.now()
+        # Single entry state
+        WeightEntry.objects.create(
+            user=self.user,
+            weight_kg=Decimal("78.00"),
+            recorded_at=now - datetime.timedelta(days=40),
+        )
+        res_single = self.client.get(reverse("workouts:weight_trends"))
+        self.assertEqual(res_single.status_code, 200)
+        self.assertContains(res_single, "Log one more entry to draw your trend line.")
+
+        # Multiple entries across ranges
+        WeightEntry.objects.create(
+            user=self.user,
+            weight_kg=Decimal("77.20"),
+            recorded_at=now - datetime.timedelta(days=10),
+        )
+        WeightEntry.objects.create(
+            user=self.user,
+            weight_kg=Decimal("76.50"),
+            recorded_at=now - datetime.timedelta(days=2),
+        )
+
+        # All range: 3 entries, net change -1.5 kg
+        res_all = self.client.get(reverse("workouts:weight_trends") + "?range=all")
+        self.assertEqual(res_all.status_code, 200)
+        self.assertContains(res_all, "76.5 kg")
+        self.assertContains(res_all, "-1.5 kg")
+        self.assertContains(res_all, "3 entries")
+        self.assertContains(res_all, "<polyline")
+
+        # 7d range: only the entry from 2 days ago
+        res_7d = self.client.get(reverse("workouts:weight_trends") + "?range=7d")
+        self.assertEqual(res_7d.status_code, 200)
+        self.assertContains(res_7d, "1 entry")
+
+        # 30d range: 2 entries (10 days ago and 2 days ago), change -0.7 kg
+        res_30d = self.client.get(reverse("workouts:weight_trends") + "?range=30d")
+        self.assertEqual(res_30d.status_code, 200)
+        self.assertContains(res_30d, "2 entries")
+        self.assertContains(res_30d, "-0.7 kg")

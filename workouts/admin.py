@@ -1,5 +1,12 @@
 from django.contrib import admin
-from workouts.models import Exercise, Workout, WorkoutExercise, WorkoutLog, WorkoutSchedule
+from workouts.models import (
+    Exercise,
+    WeightEntry,
+    Workout,
+    WorkoutExercise,
+    WorkoutLog,
+    WorkoutSchedule,
+)
 
 
 class WorkoutExerciseInline(admin.TabularInline):
@@ -43,4 +50,11 @@ class WorkoutLogAdmin(admin.ModelAdmin):
     list_display = ("workout_name", "user", "date", "status", "all_goals_completed", "well_rested", "completed_at")
     list_filter = ("status", "all_goals_completed", "well_rested", "date")
     search_fields = ("workout_name", "user__username", "notes")
+
+
+@admin.register(WeightEntry)
+class WeightEntryAdmin(admin.ModelAdmin):
+    list_display = ("user", "weight_kg", "recorded_at", "notes", "created_at")
+    list_filter = ("recorded_at", "created_at")
+    search_fields = ("user__username", "notes")
 

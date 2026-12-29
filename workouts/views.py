@@ -9,12 +9,20 @@ from django.views.decorators.http import require_POST
 
 from accounts.models import UserProfile
 from workouts.forms import (
+    WeightEntryForm,
     WorkoutExerciseForm,
     WorkoutForm,
     WorkoutLogForm,
     WorkoutScheduleForm,
 )
-from workouts.models import Exercise, Workout, WorkoutExercise, WorkoutLog, WorkoutSchedule
+from workouts.models import (
+    Exercise,
+    WeightEntry,
+    Workout,
+    WorkoutExercise,
+    WorkoutLog,
+    WorkoutSchedule,
+)
 
 
 DAY_CHOICES = [
@@ -241,6 +249,26 @@ def dashboard_view(request):
 
     recent_logs = all_logs.order_by("-date", "-completed_at")[:5]
 
+    # Weight Tracking summary for dashboard widget
+    recent_weight_entries = list(
+        WeightEntry.objects.filter(user=request.user).order_by("-recorded_at", "-id")[:14]
+    )
+    weight_entry_count = WeightEntry.objects.filter(user=request.user).count()
+    latest_weight_entry = recent_weight_entries[0] if recent_weight_entries else None
+    previous_weight_entry = recent_weight_entries[1] if len(recent_weight_entries) > 1 else None
+    weight_delta_display = None
+    weight_delta_direction = "flat"
+    if latest_weight_entry and previous_weight_entry:
+        delta = latest_weight_entry.weight_kg - previous_weight_entry.weight_kg
+        weight_delta_display = _format_weight_delta(delta)
+        if delta > 0:
+            weight_delta_direction = "up"
+        elif delta < 0:
+            weight_delta_direction = "down"
+
+    chronological_recent_weights = list(reversed(recent_weight_entries))
+    weight_sparkline = _build_weight_sparkline(chronological_recent_weights)
+
     return render(
         request,
         "dashboard.html",
@@ -265,6 +293,12 @@ def dashboard_view(request):
             "total_logs": total_logs_count,
             "completion_rate": completion_rate,
             "recent_logs": recent_logs,
+            "latest_weight_entry": latest_weight_entry,
+            "weight_entry_count": weight_entry_count,
+            "weight_delta_display": weight_delta_display,
+            "weight_delta_direction": weight_delta_direction,
+            "weight_sparkline": weight_sparkline,
+            "now_local_input": timezone.localtime(timezone.now()).strftime("%Y-%m-%dT%H:%M"),
         },
     )
 
@@ -1135,6 +1169,423 @@ def schedule_assignment_delete_view(request, schedule_id):
     ws.delete()
     messages.success(request, f"Removed schedule for '{workout_name}'.")
     return redirect("workouts:schedule")
+
+
+# -----------------------------------------------------------------------------
+# Weight Tracking Helpers & Views (PRD: Weight Tracking)
+# -----------------------------------------------------------------------------
+
+
+WEIGHT_RANGE_OPTIONS = [
+    ("7d", "7D", 7),
+    ("30d", "30D", 30),
+    ("90d", "90D", 90),
+    ("1y", "1Y", 365),
+    ("all", "All", None),
+]
+
+
+def _format_weight_number(value):
+    """Format a numeric weight value without unnecessary trailing zeros."""
+    return f"{float(value):.2f}".rstrip("0").rstrip(".")
+
+
+def _format_weight_delta(delta):
+    """Format a signed weight delta in kg (e.g. '+0.5 kg', '-1.2 kg', '0 kg')."""
+    val = float(delta)
+    if abs(val) < 0.005:
+        return "0 kg"
+    sign = "+" if val > 0 else "-"
+    formatted = _format_weight_number(abs(val))
+    return f"{sign}{formatted} kg"
+
+
+def _build_weight_sparkline(entries, width=240, height=56):
+    """
+    Build compact SVG coordinates for the dashboard Weight widget sparkline.
+    Expects `entries` ordered chronologically ascending.
+    """
+    if len(entries) < 2:
+        return None
+
+    pad_x = 6.0
+    pad_y = 8.0
+    plot_w = width - (pad_x * 2)
+    plot_h = height - (pad_y * 2)
+
+    weights = []
+    timestamps = []
+    for entry in entries:
+        weights.append(float(entry.weight_kg))
+        timestamps.append(entry.recorded_at.timestamp())
+
+    min_w = min(weights)
+    max_w = max(weights)
+    if min_w == max_w:
+        min_w = min_w - 1.0
+        max_w = max_w + 1.0
+
+    min_t = min(timestamps)
+    max_t = max(timestamps)
+    t_span = max_t - min_t
+    w_span = max_w - min_w
+
+    coords = []
+    count = len(entries)
+    for idx in range(count):
+        if t_span > 0:
+            x = pad_x + ((timestamps[idx] - min_t) / t_span) * plot_w
+        else:
+            x = pad_x + (idx / (count - 1)) * plot_w
+        y = pad_y + (1.0 - ((weights[idx] - min_w) / w_span)) * plot_h
+        coords.append((round(x, 1), round(y, 1)))
+
+    polyline_points = " ".join(f"{x},{y}" for x, y in coords)
+    bottom_y = round(height - 2.0, 1)
+    area_parts = [f"M {coords[0][0]},{coords[0][1]}"]
+    for x, y in coords[1:]:
+        area_parts.append(f"L {x},{y}")
+    area_parts.append(f"L {coords[-1][0]},{bottom_y}")
+    area_parts.append(f"L {coords[0][0]},{bottom_y} Z")
+
+    return {
+        "width": width,
+        "height": height,
+        "polyline_points": polyline_points,
+        "area_path": " ".join(area_parts),
+        "last_x": coords[-1][0],
+        "last_y": coords[-1][1],
+    }
+
+
+def _build_weight_chart_data(entries, width=600, height=230):
+    """
+    Build responsive SVG chart geometry for the Weight Trends graph page.
+    Expects `entries` ordered chronologically ascending.
+    """
+    if not entries:
+        return None
+
+    pad_left = 48.0
+    pad_right = 18.0
+    pad_top = 18.0
+    pad_bottom = 32.0
+    plot_w = width - pad_left - pad_right
+    plot_h = height - pad_top - pad_bottom
+    bottom_y = pad_top + plot_h
+
+    weights = []
+    timestamps = []
+    for entry in entries:
+        weights.append(float(entry.weight_kg))
+        timestamps.append(entry.recorded_at.timestamp())
+
+    min_w = min(weights)
+    max_w = max(weights)
+    if min_w == max_w:
+        y_min = max(0.0, min_w - 1.0)
+        y_max = max_w + 1.0
+    else:
+        padding = max(0.5, (max_w - min_w) * 0.15)
+        y_min = max(0.0, min_w - padding)
+        y_max = max_w + padding
+
+    y_span = y_max - y_min
+    if y_span <= 0:
+        y_span = 1.0
+
+    # 4 horizontal gridlines
+    y_ticks = []
+    num_ticks = 4
+    for i in range(num_ticks):
+        ratio = i / (num_ticks - 1)
+        val = y_max - (ratio * y_span)
+        y_pos = pad_top + (ratio * plot_h)
+        y_ticks.append(
+            {
+                "y": round(y_pos, 1),
+                "label": f"{val:.1f}",
+            }
+        )
+
+    min_t = min(timestamps)
+    max_t = max(timestamps)
+    t_span = max_t - min_t
+
+    points = []
+    count = len(entries)
+    for idx, entry in enumerate(entries):
+        if count == 1:
+            x = pad_left + (plot_w / 2.0)
+        elif t_span > 0:
+            x = pad_left + ((timestamps[idx] - min_t) / t_span) * plot_w
+        else:
+            x = pad_left + (idx / (count - 1)) * plot_w
+
+        y = pad_top + (1.0 - ((weights[idx] - y_min) / y_span)) * plot_h
+        local_dt = timezone.localtime(entry.recorded_at)
+        points.append(
+            {
+                "index": idx,
+                "id": entry.id,
+                "x": round(x, 1),
+                "y": round(y, 1),
+                "weight_kg": _format_weight_number(entry.weight_kg),
+                "weight_display": entry.weight_display,
+                "date_label": local_dt.strftime("%b %d, %Y"),
+                "short_date": local_dt.strftime("%b %d"),
+                "time_label": local_dt.strftime("%H:%M"),
+                "notes": entry.notes,
+            }
+        )
+
+    polyline_points = " ".join(f"{p['x']},{p['y']}" for p in points)
+
+    area_path = ""
+    if len(points) >= 2:
+        area_parts = [f"M {points[0]['x']},{points[0]['y']}"]
+        for p in points[1:]:
+            area_parts.append(f"L {p['x']},{p['y']}")
+        area_parts.append(f"L {points[-1]['x']},{round(bottom_y, 1)}")
+        area_parts.append(f"L {points[0]['x']},{round(bottom_y, 1)} Z")
+        area_path = " ".join(area_parts)
+
+    # X-axis labels (up to 3 non-overlapping labels)
+    x_labels = []
+    if count == 1:
+        x_labels.append(
+            {
+                "x": points[0]["x"],
+                "text": points[0]["short_date"],
+                "anchor": "middle",
+            }
+        )
+    else:
+        x_labels.append(
+            {
+                "x": round(pad_left, 1),
+                "text": points[0]["short_date"],
+                "anchor": "start",
+            }
+        )
+        if count >= 3:
+            mid_idx = count // 2
+            mid_label = points[mid_idx]["short_date"]
+            if mid_label != points[0]["short_date"] and mid_label != points[-1]["short_date"]:
+                x_labels.append(
+                    {
+                        "x": round(pad_left + (plot_w / 2.0), 1),
+                        "text": mid_label,
+                        "anchor": "middle",
+                    }
+                )
+        if points[-1]["short_date"] != points[0]["short_date"]:
+            x_labels.append(
+                {
+                    "x": round(pad_left + plot_w, 1),
+                    "text": points[-1]["short_date"],
+                    "anchor": "end",
+                }
+            )
+
+    return {
+        "width": width,
+        "height": height,
+        "pad_left": round(pad_left, 1),
+        "pad_right": round(width - pad_right, 1),
+        "bottom_y": round(bottom_y, 1),
+        "y_ticks": y_ticks,
+        "x_labels": x_labels,
+        "points": points,
+        "polyline_points": polyline_points,
+        "area_path": area_path,
+        "single_point": count == 1,
+    }
+
+
+@login_required
+def weight_trends_view(request):
+    """
+    Weight Tracking & Trends Graph page:
+    - Shows weight trend line chart over selectable time ranges
+    - Displays summary metrics (current, net change, low, high)
+    - Lists logged weight entries with edit and delete controls
+    - Provides modal to log weight at any custom date/time
+    """
+    selected_range = request.GET.get("range", "all").lower()
+    valid_ranges = {}
+    for key, label, days in WEIGHT_RANGE_OPTIONS:
+        valid_ranges[key] = days
+    if selected_range not in valid_ranges:
+        selected_range = "all"
+
+    all_entries_qs = WeightEntry.objects.filter(user=request.user)
+    total_entry_count = all_entries_qs.count()
+    overall_latest = all_entries_qs.order_by("-recorded_at", "-id").first()
+
+    filtered_qs = all_entries_qs
+    range_days = valid_ranges[selected_range]
+    if range_days is not None:
+        cutoff = timezone.now() - datetime.timedelta(days=range_days)
+        filtered_qs = filtered_qs.filter(recorded_at__gte=cutoff)
+
+    chronological_entries = list(filtered_qs.order_by("recorded_at", "id"))
+    chart_data = _build_weight_chart_data(chronological_entries)
+
+    # Summary statistics for the selected range
+    current_weight_display = "—"
+    change_display = "—"
+    change_direction = "flat"
+    min_weight_display = "—"
+    max_weight_display = "—"
+
+    if chronological_entries:
+        first_entry = chronological_entries[0]
+        last_entry = chronological_entries[-1]
+        current_weight_display = last_entry.weight_display
+
+        if len(chronological_entries) >= 2:
+            net_delta = last_entry.weight_kg - first_entry.weight_kg
+            change_display = _format_weight_delta(net_delta)
+            if net_delta > 0:
+                change_direction = "up"
+            elif net_delta < 0:
+                change_direction = "down"
+        else:
+            change_display = "0 kg"
+
+        weights_list = [e.weight_kg for e in chronological_entries]
+        min_weight_display = f"{_format_weight_number(min(weights_list))} kg"
+        max_weight_display = f"{_format_weight_number(max(weights_list))} kg"
+
+    # Build history list (newest first) with delta vs immediately preceding entry
+    history_rows = []
+    prev_entry = None
+    for entry in chronological_entries:
+        delta_display = None
+        delta_direction = "flat"
+        if prev_entry is not None:
+            diff = entry.weight_kg - prev_entry.weight_kg
+            delta_display = _format_weight_delta(diff)
+            if diff > 0:
+                delta_direction = "up"
+            elif diff < 0:
+                delta_direction = "down"
+        local_dt = timezone.localtime(entry.recorded_at)
+        history_rows.append(
+            {
+                "entry": entry,
+                "weight_value": _format_weight_number(entry.weight_kg),
+                "recorded_input": local_dt.strftime("%Y-%m-%dT%H:%M"),
+                "date_display": local_dt.strftime("%b %d, %Y"),
+                "time_display": local_dt.strftime("%H:%M"),
+                "delta_display": delta_display,
+                "delta_direction": delta_direction,
+            }
+        )
+        prev_entry = entry
+
+    history_rows.reverse()
+
+    default_weight_value = (
+        _format_weight_number(overall_latest.weight_kg) if overall_latest else "75"
+    )
+    now_local_input = timezone.localtime(timezone.now()).strftime("%Y-%m-%dT%H:%M")
+
+    range_tabs = []
+    for key, label, _ in WEIGHT_RANGE_OPTIONS:
+        range_tabs.append(
+            {
+                "key": key,
+                "label": label,
+                "active": key == selected_range,
+            }
+        )
+
+    return render(
+        request,
+        "workouts/weight_trends.html",
+        {
+            "selected_range": selected_range,
+            "range_tabs": range_tabs,
+            "total_entry_count": total_entry_count,
+            "range_entry_count": len(chronological_entries),
+            "current_weight_display": current_weight_display,
+            "change_display": change_display,
+            "change_direction": change_direction,
+            "min_weight_display": min_weight_display,
+            "max_weight_display": max_weight_display,
+            "chart_data": chart_data,
+            "history_rows": history_rows,
+            "default_weight_value": default_weight_value,
+            "now_local_input": now_local_input,
+        },
+    )
+
+
+@login_required
+@require_POST
+def weight_add_view(request):
+    """
+    Create a new body weight entry with user-specified weight and date/time.
+    """
+    form = WeightEntryForm(request.POST)
+    if form.is_valid():
+        entry = form.save(commit=False)
+        entry.user = request.user
+        entry.save()
+        messages.success(request, f"Logged weight: {entry.weight_display}.")
+    else:
+        error_texts = []
+        for field_errors in form.errors.values():
+            for err in field_errors:
+                error_texts.append(str(err))
+        if error_texts:
+            messages.error(request, " ".join(error_texts))
+        else:
+            messages.error(request, "Could not save weight entry. Please check your input.")
+
+    next_target = request.POST.get("next", "")
+    if next_target == "dashboard":
+        return redirect("dashboard")
+    return redirect("workouts:weight_trends")
+
+
+@login_required
+@require_POST
+def weight_edit_view(request, entry_id):
+    """
+    Update an existing body weight entry (weight, date/time, or note).
+    """
+    entry = get_object_or_404(WeightEntry, id=entry_id, user=request.user)
+    form = WeightEntryForm(request.POST, instance=entry)
+    if form.is_valid():
+        updated = form.save()
+        messages.success(request, f"Updated weight entry to {updated.weight_display}.")
+    else:
+        error_texts = []
+        for field_errors in form.errors.values():
+            for err in field_errors:
+                error_texts.append(str(err))
+        if error_texts:
+            messages.error(request, " ".join(error_texts))
+        else:
+            messages.error(request, "Could not update weight entry. Please check your input.")
+
+    return redirect("workouts:weight_trends")
+
+
+@login_required
+@require_POST
+def weight_delete_view(request, entry_id):
+    """
+    Delete a body weight entry belonging to the authenticated user.
+    """
+    entry = get_object_or_404(WeightEntry, id=entry_id, user=request.user)
+    weight_label = entry.weight_display
+    entry.delete()
+    messages.success(request, f"Deleted weight entry ({weight_label}).")
+    return redirect("workouts:weight_trends")
 
 
 # -----------------------------------------------------------------------------

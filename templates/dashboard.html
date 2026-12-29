@@ -3,7 +3,30 @@
 {% block title %}Dashboard — GROW{% endblock %}
 
 {% block content %}
-<div class="space-y-6">
+<div class="space-y-6" x-data="{
+    weightValue: {% if latest_weight_entry %}{{ latest_weight_entry.weight_kg }}{% else %}75{% endif %},
+    recordedAt: '{{ now_local_input }}',
+    notes: '',
+    formatLocalNow() {
+        var now = new Date();
+        var pad = function (n) { return String(n).padStart(2, '0'); };
+        return now.getFullYear() + '-' + pad(now.getMonth() + 1) + '-' + pad(now.getDate()) + 'T' + pad(now.getHours()) + ':' + pad(now.getMinutes());
+    },
+    openWeightModal() {
+        this.recordedAt = this.formatLocalNow();
+        this.notes = '';
+        var dialog = document.getElementById('dashboard-weight-modal');
+        if (dialog && typeof dialog.showModal === 'function') {
+            dialog.showModal();
+        }
+    },
+    closeWeightModal() {
+        var dialog = document.getElementById('dashboard-weight-modal');
+        if (dialog && dialog.open) {
+            dialog.close();
+        }
+    }
+}">
 
     <!-- Clean Member Header -->
     <section class="flex flex-col sm:flex-row sm:items-end justify-between gap-2 pb-2">
@@ -16,6 +39,23 @@
             </h1>
         </div>
     </section>
+
+    {% if messages %}
+    <div class="space-y-2">
+        {% for message in messages %}
+        <div class="p-3.5 rounded-xl text-xs sm:text-sm flex items-center justify-between
+            {% if message.tags == 'success' %}
+                badge-success
+            {% elif message.tags == 'error' %}
+                badge-danger
+            {% else %}
+                badge-neutral
+            {% endif %}">
+            <span>{{ message }}</span>
+        </div>
+        {% endfor %}
+    </div>
+    {% endif %}
 
     <!-- Dashboard Widgets Grid -->
     <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
@@ -204,7 +244,92 @@
             </a>
         </div>
 
-        <!-- Widget 4: Meals (Today's Meals + Edit Meals — blank placeholder for now) -->
+        <!-- Widget 4: Weight Tracking (Latest weight, mini trend & quick log) -->
+        <div class="section-theme space-y-2.5">
+            <div class="flex items-center justify-between px-1">
+                <div>
+                    <h2 class="text-base font-bold text-[var(--text-primary)]">Weight</h2>
+                    <p class="text-xs text-[var(--text-muted)]">Body weight &amp; trend</p>
+                </div>
+                <a href="{% url 'workouts:weight_trends' %}" class="text-xs font-semibold text-accent hover:underline">
+                    View Graph &rarr;
+                </a>
+            </div>
+
+            {% if latest_weight_entry %}
+            <a href="{% url 'workouts:weight_trends' %}"
+                class="card-theme p-4 flex items-center justify-between gap-4 hover:border-[var(--border-medium)] transition-colors block">
+                <div class="space-y-1 min-w-0">
+                    <span class="text-[11px] font-medium uppercase tracking-wider text-[var(--text-muted)] block">
+                        Latest Weight
+                    </span>
+                    <div class="flex items-baseline gap-2 flex-wrap tabular-nums">
+                        <span class="text-2xl font-bold text-[var(--text-primary)]">
+                            {{ latest_weight_entry.weight_display }}
+                        </span>
+                        {% if weight_delta_display %}
+                        <span class="text-[11px] font-semibold px-1.5 py-0.5 rounded badge-neutral">
+                            {{ weight_delta_display }}
+                        </span>
+                        {% endif %}
+                    </div>
+                    <p class="text-xs text-[var(--text-muted)]">
+                        {{ latest_weight_entry.recorded_at|date:"M j, Y · H:i" }}
+                    </p>
+                </div>
+
+                {% if weight_sparkline %}
+                <div class="shrink-0 w-28 sm:w-32" aria-hidden="true">
+                    <svg viewBox="0 0 {{ weight_sparkline.width }} {{ weight_sparkline.height }}"
+                        class="w-full h-14 overflow-visible">
+                        <defs>
+                            <linearGradient id="dash-weight-fill" x1="0" y1="0" x2="0" y2="1">
+                                <stop offset="0%" stop-color="var(--accent-primary)" stop-opacity="0.22" />
+                                <stop offset="100%" stop-color="var(--accent-primary)" stop-opacity="0.0" />
+                            </linearGradient>
+                        </defs>
+                        <path d="{{ weight_sparkline.area_path }}" fill="url(#dash-weight-fill)" />
+                        <polyline points="{{ weight_sparkline.polyline_points }}"
+                            fill="none"
+                            stroke="var(--accent-primary)"
+                            stroke-width="2.5"
+                            stroke-linecap="round"
+                            stroke-linejoin="round" />
+                        <circle cx="{{ weight_sparkline.last_x }}"
+                            cy="{{ weight_sparkline.last_y }}"
+                            r="3.5"
+                            fill="var(--accent-primary)"
+                            stroke="var(--bg-surface)"
+                            stroke-width="1.5" />
+                    </svg>
+                </div>
+                {% endif %}
+            </a>
+            {% else %}
+            <a href="{% url 'workouts:weight_trends' %}"
+                class="card-theme p-5 text-center space-y-1 hover:border-[var(--border-medium)] transition-colors block">
+                <p class="text-sm font-medium text-[var(--text-primary)]">
+                    No weight entries yet
+                </p>
+                <p class="text-xs text-[var(--text-muted)]">
+                    Log your weight to start tracking trends over time.
+                </p>
+            </a>
+            {% endif %}
+
+            <div class="grid grid-cols-2 gap-2">
+                <button type="button" @click="openWeightModal()"
+                    class="btn-gym btn-primary-gym w-full text-xs font-semibold">
+                    + Log Weight
+                </button>
+                <a href="{% url 'workouts:weight_trends' %}"
+                    class="btn-gym btn-secondary-gym w-full text-xs font-medium">
+                    Weight Graph
+                </a>
+            </div>
+        </div>
+
+        <!-- Widget 5: Meals (Today's Meals + Edit Meals — blank placeholder for now) -->
         <div class="section-theme space-y-2.5">
             <div class="flex items-center justify-between px-1">
                 <div>
@@ -226,5 +351,116 @@
 
     </div>
 
+    <!-- Crystallized Glass Modal: Quick Log Weight -->
+    <dialog id="dashboard-weight-modal" closedby="any" class="modal-glass">
+        <div class="p-4 sm:p-5 space-y-4">
+            <div class="flex items-start justify-between gap-3">
+                <div class="space-y-0.5">
+                    <h3 class="text-base sm:text-lg font-bold text-[var(--text-primary)]">
+                        Log Weight
+                    </h3>
+                    <p class="text-xs text-[var(--text-muted)]">
+                        Enter your weight and adjust the date or time if needed.
+                    </p>
+                </div>
+                <button type="button"
+                    @click="closeWeightModal()"
+                    class="counter-btn !min-w-[38px] !min-h-[38px] text-[var(--text-muted)] hover:text-[var(--text-primary)] shrink-0"
+                    aria-label="Close modal">
+                    <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+                    </svg>
+                </button>
+            </div>
+
+            <form method="post" action="{% url 'workouts:weight_add' %}" class="space-y-4">
+                {% csrf_token %}
+                <input type="hidden" name="next" value="dashboard">
+
+                <div class="card-theme divide-y divide-[var(--border-subtle)] overflow-hidden">
+                    <!-- Weight (kg) Row -->
+                    <div class="flex items-center justify-between gap-3 p-3.5">
+                        <div>
+                            <label for="id_dash_weight_kg" class="block text-xs font-semibold text-[var(--text-primary)]">
+                                Weight (kg) <span class="text-accent">*</span>
+                            </label>
+                            <span class="text-[11px] text-[var(--text-muted)]">Step &plusmn;0.1 kg</span>
+                        </div>
+                        <div class="flex items-center gap-1.5 shrink-0">
+                            <button type="button"
+                                @click="if (weightValue > 1) weightValue = Math.round((Number(weightValue) - 0.1) * 10) / 10"
+                                class="counter-btn" aria-label="Decrease weight">-</button>
+                            <input id="id_dash_weight_kg" type="number" name="weight_kg"
+                                x-model="weightValue" min="1" max="500" step="0.1" inputmode="decimal" required
+                                class="input-gym !w-24 text-center font-semibold text-base !h-11 !py-1 !px-2">
+                            <button type="button"
+                                @click="if (weightValue < 500) weightValue = Math.round((Number(weightValue) + 0.1) * 10) / 10"
+                                class="counter-btn" aria-label="Increase weight">+</button>
+                        </div>
+                    </div>
+
+                    <!-- Date & Time Row -->
+                    <div class="p-3.5 space-y-1.5">
+                        <div class="flex items-center justify-between gap-2">
+                            <label for="id_dash_recorded_at" class="block text-xs font-semibold text-[var(--text-primary)]">
+                                Date &amp; Time <span class="text-accent">*</span>
+                            </label>
+                            <button type="button" @click="recordedAt = formatLocalNow()"
+                                class="text-[11px] font-semibold text-accent hover:underline">
+                                Set to Now
+                            </button>
+                        </div>
+                        <input id="id_dash_recorded_at" type="datetime-local" name="recorded_at"
+                            x-model="recordedAt" required class="input-gym">
+                    </div>
+
+                    <!-- Optional Note Row -->
+                    <div class="p-3.5 space-y-1.5">
+                        <label for="id_dash_weight_notes" class="block text-xs font-semibold text-[var(--text-secondary)]">
+                            Note (optional)
+                        </label>
+                        <input id="id_dash_weight_notes" type="text" name="notes" x-model="notes"
+                            maxlength="200" placeholder="e.g., Morning, before breakfast"
+                            class="input-gym">
+                    </div>
+                </div>
+
+                <div class="flex items-center justify-end gap-2 pt-1">
+                    <button type="button" @click="closeWeightModal()"
+                        class="btn-gym btn-secondary-gym px-4 text-xs sm:text-sm font-medium">
+                        Cancel
+                    </button>
+                    <button type="submit"
+                        class="btn-gym btn-primary-gym flex-1 sm:flex-none px-5 text-xs sm:text-sm font-semibold">
+                        Save Weight
+                    </button>
+                </div>
+            </form>
+        </div>
+    </dialog>
+
 </div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+    (function () {
+        var dialog = document.getElementById('dashboard-weight-modal');
+        if (!dialog) return;
+        dialog.addEventListener('click', function (event) {
+            if (event.target === dialog) {
+                var rect = dialog.getBoundingClientRect();
+                var clickedOutside = (
+                    event.clientX < rect.left ||
+                    event.clientX > rect.right ||
+                    event.clientY < rect.top ||
+                    event.clientY > rect.bottom
+                );
+                if (clickedOutside) {
+                    dialog.close();
+                }
+            }
+        });
+    })();
+</script>
 {% endblock %}
