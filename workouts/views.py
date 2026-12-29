@@ -609,19 +609,10 @@ def workout_exercise_move_view(request, workout_id, exercise_id, direction):
 # -----------------------------------------------------------------------------
 
 
-@login_required
-def workout_today_view(request):
+def _get_today_active_workout_context(request):
     """
-    Workout Perform view for performing today's scheduled workout (User Flows: Today's Workout Steps 6-10):
-    - Shows uncompleted workouts scheduled for today (or a specific workout if ?workout=<id> is passed).
-    - Options to Start workout, Postpone for next day, or Mark as skipped.
-    - Exercise list with pre-filled counters:
-      - Sets: 0 / TOTAL SETS set in the Workout for the given exercise (+ / - buttons).
-      - Reps: reps for the current set (+ / - buttons).
-      - Weight: weight for the current set (+ / - buttons).
-      - Checkbox to mark each exercise as completed.
-    - Saves progress in client cache/storage until the user clicks Save Workout, which marks it
-      completed permanently in the database.
+    Resolve today's active uncompleted workout and its exercise list for the
+    Workout Perform view and the Save Workout Session (Result Tracking) page.
     """
     today = timezone.localdate()
     today_weekday = today.weekday()
@@ -671,22 +662,43 @@ def workout_today_view(request):
                 }
             )
 
-    log_form = WorkoutLogForm()
+    return {
+        "today_day_name": DAY_NAME_MAP.get(today_weekday, "Today"),
+        "today_date": today,
+        "today_workouts": today_workouts,
+        "primary_workout": primary_workout,
+        "today_exercises": today_exercises,
+        "has_workouts": len(today_workouts) > 0,
+        "all_today_completed": all_today_completed,
+        "now_local_input": timezone.localtime(timezone.now()).strftime("%Y-%m-%dT%H:%M"),
+    }
 
-    return render(
-        request,
-        "workouts/workout_today.html",
-        {
-            "today_day_name": DAY_NAME_MAP.get(today_weekday, "Today"),
-            "today_date": today,
-            "today_workouts": today_workouts,
-            "primary_workout": primary_workout,
-            "today_exercises": today_exercises,
-            "has_workouts": len(today_workouts) > 0,
-            "all_today_completed": all_today_completed,
-            "log_form": log_form,
-        },
-    )
+
+@login_required
+def workout_today_view(request):
+    """
+    Workout Perform view for performing today's scheduled workout:
+    - Enters directly into the active workout state when launched from Dashboard.
+    - Exercise list with pre-filled counters (Sets: 0 / TOTAL, Reps, Weight) and checkboxes.
+    - Saves progress in client localStorage until finalized on the Save Workout Session page.
+    - Bottom action bar provides Skip (red), Postpone, and Done (green).
+    """
+    context = _get_today_active_workout_context(request)
+    return render(request, "workouts/workout_today.html", context)
+
+
+@login_required
+def workout_finish_view(request):
+    """
+    Result Tracking — Save Workout Session page:
+    - Shown after pressing 'Done' on the active workout page.
+    - Reads in-progress exercise counts from localStorage and lets the user confirm
+      date & time, energy/recovery status, goal completion, and notes before saving
+      permanently to the database.
+    """
+    context = _get_today_active_workout_context(request)
+    context["log_form"] = WorkoutLogForm()
+    return render(request, "workouts/workout_finish.html", context)
 
 
 @login_required
@@ -811,6 +823,21 @@ def workout_save_session_view(request):
     - Stores snapshot of completed exercises
     """
     today = timezone.localdate()
+    completed_at = timezone.now()
+    log_date = today
+
+    completed_at_raw = request.POST.get("completed_at", "").strip()
+    if completed_at_raw:
+        parsed_dt = None
+        for fmt in ("%Y-%m-%dT%H:%M", "%Y-%m-%dT%H:%M:%S", "%Y-%m-%d %H:%M", "%Y-%m-%d %H:%M:%S"):
+            try:
+                parsed_dt = datetime.datetime.strptime(completed_at_raw, fmt)
+                break
+            except ValueError:
+                continue
+        if parsed_dt is not None:
+            completed_at = timezone.make_aware(parsed_dt, timezone.get_current_timezone())
+            log_date = parsed_dt.date()
 
     workout_id = request.POST.get("workout_id")
     workout_name = request.POST.get("workout_name", "Workout Session")
@@ -860,12 +887,13 @@ def workout_save_session_view(request):
         user=request.user,
         workout=workout,
         workout_name=workout_name,
-        date=today,
+        date=log_date,
         status="completed",
         all_goals_completed=all_goals_completed,
         well_rested=well_rested,
         notes=notes,
         exercise_data=snapshot,
+        completed_at=completed_at,
     )
 
     if not well_rested:

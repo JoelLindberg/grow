@@ -16,8 +16,9 @@ urlpatterns = [
     path("<int:workout_id>/exercises/<int:exercise_id>/delete/", views.workout_exercise_delete_view, name="workout_exercise_delete"),
     path("<int:workout_id>/exercises/<int:exercise_id>/move/<str:direction>/", views.workout_exercise_move_view, name="workout_exercise_move"),
 
-    # Workout Session Execution & Result Tracking (User Flows 4-10 & PRD)
+    # Workout Session Execution & Result Tracking (User Flows & PRD)
     path("today/", views.workout_today_view, name="workout_today"),
+    path("today/finish/", views.workout_finish_view, name="workout_finish"),
     path("today/postpone/", views.workout_postpone_view, name="workout_postpone"),
     path("today/skip/", views.workout_skip_view, name="workout_skip"),
     path("today/save/", views.workout_save_session_view, name="workout_save_session"),

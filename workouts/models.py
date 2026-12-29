@@ -356,7 +356,7 @@ class WorkoutLog(models.Model):
         blank=True,
         help_text="Snapshot of exercises, targets, completed sets/reps.",
     )
-    completed_at = models.DateTimeField(auto_now_add=True)
+    completed_at = models.DateTimeField(default=timezone.now)
 
     class Meta:
         ordering = ["-date", "-completed_at"]

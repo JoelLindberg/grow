@@ -7,7 +7,7 @@
 
 <div class="space-y-6" x-data="{
     storageKey: 'grow_workout_progress_{{ request.user.id }}_{{ today_date|date:'Y-m-d' }}_{% if primary_workout %}{{ primary_workout.id }}{% else %}daily{% endif %}',
-    workoutStarted: false,
+    workoutStarted: true,
     exercises: [],
     wellRested: '1',
     notes: '',
@@ -133,14 +133,43 @@
             </a>
         </div>
 
+        {% if has_workouts %}
         <div class="subnav-actions">
-            <a href="{% url 'workouts:workout_history' %}" class="btn-gym btn-secondary-gym px-3.5 text-xs sm:text-sm font-medium">
-                History
-            </a>
-            <a href="{% url 'workouts:schedule' %}" class="btn-gym btn-secondary-gym px-3.5 text-xs sm:text-sm font-medium">
-                Schedule
+            <!-- Skip (Red) -->
+            <form method="post" action="{% url 'workouts:workout_skip' %}"
+                onsubmit="return confirm('Mark today\'s workout as skipped?');" class="inline m-0">
+                {% csrf_token %}
+                {% if primary_workout %}
+                <input type="hidden" name="workout_id" value="{{ primary_workout.id }}">
+                {% endif %}
+                <button type="submit"
+                    class="btn-gym badge-danger px-3.5 text-xs sm:text-sm font-semibold"
+                    title="Skip workout today">
+                    Skip
+                </button>
+            </form>
+
+            <!-- Postpone (Default) -->
+            <form method="post" action="{% url 'workouts:workout_postpone' %}" class="inline m-0">
+                {% csrf_token %}
+                {% if primary_workout %}
+                <input type="hidden" name="workout_id" value="{{ primary_workout.id }}">
+                {% endif %}
+                <button type="submit"
+                    class="btn-gym btn-secondary-gym px-3.5 text-xs sm:text-sm font-semibold"
+                    title="Move today's workout to tomorrow">
+                    Postpone
+                </button>
+            </form>
+
+            <!-- Done (Green) -->
+            <a href="{% url 'workouts:workout_finish' %}{% if primary_workout %}?workout={{ primary_workout.id }}{% endif %}"
+                @click="saveProgress()"
+                class="btn-gym btn-success-gym px-4 text-xs sm:text-sm font-semibold">
+                Done
             </a>
         </div>
+        {% endif %}
     </div>
 
     <!-- Messages Container -->
@@ -179,46 +208,10 @@
         </div>
 
         {% if has_workouts %}
-        <!-- Options (Start workout, Postpone for next day, Mark as skipped) -->
-        <div class="pt-2 flex flex-wrap items-center justify-between gap-2.5">
-            <div class="flex flex-wrap items-center gap-2">
-                <button type="button" @click="workoutStarted = true; saveProgress();"
-                    class="btn-gym btn-primary-gym px-5 text-sm font-semibold gap-2">
-                    <span x-text="allCompleted() ? 'Workout Completed' : (workoutStarted ? 'Workout in Progress' : 'Start Workout')">Start Workout</span>
-                </button>
-
-                <!-- Postpone for Next Day Form -->
-                <form method="post" action="{% url 'workouts:workout_postpone' %}" class="inline m-0">
-                    {% csrf_token %}
-                    {% if primary_workout %}
-                    <input type="hidden" name="workout_id" value="{{ primary_workout.id }}">
-                    {% endif %}
-                    <button type="submit"
-                        class="btn-gym btn-secondary-gym px-3.5 text-xs font-medium"
-                        title="Move today's workout to tomorrow">
-                        Postpone for Next Day
-                    </button>
-                </form>
-
-                <!-- Mark as Skipped Form -->
-                <form method="post" action="{% url 'workouts:workout_skip' %}"
-                    onsubmit="return confirm('Mark today\'s workout as skipped?');" class="inline m-0">
-                    {% csrf_token %}
-                    {% if primary_workout %}
-                    <input type="hidden" name="workout_id" value="{{ primary_workout.id }}">
-                    {% endif %}
-                    <button type="submit"
-                        class="btn-gym btn-secondary-gym px-3.5 text-xs font-medium text-[var(--text-muted)] hover:text-[var(--status-danger)]"
-                        title="Skip workout today">
-                        Mark as Skipped
-                    </button>
-                </form>
-            </div>
-
-            <!-- Completion Status Pill -->
-            <div class="text-xs font-semibold text-accent tabular-nums">
-                <span x-text="`${exercises.filter(e => e.completed).length} / ${exercises.length} Exercises Completed`"></span>
-            </div>
+        <!-- Completion Status Pill -->
+        <div class="pt-1 flex items-center justify-between gap-2">
+            <span class="text-xs font-semibold text-accent tabular-nums"
+                x-text="`${exercises.filter(e => e.completed).length} / ${exercises.length} Exercises Completed`"></span>
         </div>
         {% endif %}
     </div>
@@ -230,13 +223,15 @@
         <!-- All Exercises Completed Banner -->
         <div x-show="allCompleted()" class="p-4 rounded-2xl badge-success flex items-center justify-between gap-4">
             <div class="space-y-0.5">
-                <h3 class="text-base font-bold">Workout Completed</h3>
+                <h3 class="text-base font-bold">All Exercises Completed</h3>
                 <p class="text-xs opacity-90">
-                    All exercises are marked as completed. Click Save Workout below to record it permanently in your history.
+                    Press Done to review and save your workout session to history.
                 </p>
             </div>
-            <a href="#save-workout-form" class="btn-gym btn-primary-gym text-xs px-4 shrink-0">
-                Save Workout &rarr;
+            <a href="{% url 'workouts:workout_finish' %}{% if primary_workout %}?workout={{ primary_workout.id }}{% endif %}"
+                @click="saveProgress()"
+                class="btn-gym btn-success-gym text-xs px-4 shrink-0">
+                Done &rarr;
             </a>
         </div>
 
@@ -330,105 +325,6 @@
 
                 </div>
             </template>
-        </div>
-
-        <!-- Workout Result Tracking & Save Form -->
-        <div id="save-workout-form" class="section-theme space-y-3">
-            <div class="space-y-0.5 px-1">
-                <span class="text-xs font-medium uppercase tracking-wider text-[var(--text-muted)]">Result Tracking</span>
-                <h3 class="text-lg font-bold text-[var(--text-primary)]">
-                    Save Workout Session
-                </h3>
-                <p class="text-xs text-[var(--text-muted)] leading-relaxed">
-                    Save your completed workout to permanently record it in the database and workout history.
-                </p>
-            </div>
-
-            <form method="post" action="{% url 'workouts:workout_save_session' %}" @submit="clearProgress()" class="space-y-3">
-                {% csrf_token %}
-                <input type="hidden" name="workout_id" value="{% if primary_workout %}{{ primary_workout.id }}{% endif %}">
-                <input type="hidden" name="workout_name" value="{% if primary_workout %}{{ primary_workout.name }}{% else %}Daily Workout{% endif %}">
-
-                <!-- Hidden inputs for exercise snapshot -->
-                <template x-for="ex in exercises" :key="`input-${ex.id}`">
-                    <div>
-                        <input type="hidden" name="exercise_id" :value="ex.id">
-                        <input type="hidden" name="exercise_name" :value="ex.name">
-                        <input type="hidden" name="exercise_sets" :value="ex.completed_sets > 0 ? ex.completed_sets : ex.target_sets">
-                        <input type="hidden" name="exercise_target_sets" :value="ex.target_sets">
-                        <input type="hidden" name="exercise_reps" :value="ex.reps">
-                        <input type="hidden" name="exercise_weight" :value="ex.weight">
-                        <input type="hidden" name="exercise_completed" :value="ex.id" :disabled="!ex.completed">
-                    </div>
-                </template>
-
-                <!-- Single-Layer Inset Panel for Session Outcome -->
-                <div class="card-theme divide-y divide-[var(--border-subtle)] overflow-hidden">
-                    <!-- Well Rested or Not -->
-                    <div class="p-3.5 sm:p-4 space-y-2">
-                        <label class="block text-xs font-semibold text-[var(--text-secondary)]">
-                            Energy &amp; Recovery Status
-                        </label>
-                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                            <label class="cursor-pointer">
-                                <input type="radio" name="well_rested" value="1" x-model="wellRested" @change="saveProgress()" class="sr-only peer" checked>
-                                <div class="p-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-elevated)] flex items-center gap-3 peer-checked:border-[var(--status-success)] peer-checked:bg-[var(--status-success-bg)] transition-colors">
-                                    <span class="theme-mood-icon theme-mood-rested text-[var(--status-success)] shrink-0" aria-hidden="true"></span>
-                                    <div>
-                                        <span class="text-xs font-semibold text-[var(--text-primary)] block">Well Rested</span>
-                                        <span class="text-[11px] text-[var(--text-muted)]">Felt energetic and ready for training.</span>
-                                    </div>
-                                </div>
-                            </label>
-
-                            <label class="cursor-pointer">
-                                <input type="radio" name="well_rested" value="0" x-model="wellRested" @change="saveProgress()" class="sr-only peer">
-                                <div class="p-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-elevated)] flex items-center gap-3 peer-checked:border-[var(--status-warning)] peer-checked:bg-[var(--status-warning-bg)] transition-colors">
-                                    <span class="theme-mood-icon theme-mood-recovery text-[var(--status-warning)] shrink-0" aria-hidden="true"></span>
-                                    <div>
-                                        <span class="text-xs font-semibold text-[var(--text-primary)] block">Needs More Rest / Fatigued</span>
-                                        <span class="text-[11px] text-[var(--text-muted)]">Helps guide scheduling recovery days.</span>
-                                    </div>
-                                </div>
-                            </label>
-                        </div>
-                    </div>
-
-                    <!-- All Goals Completed Checkbox -->
-                    <div class="p-3.5 sm:p-4 flex items-center justify-between gap-3">
-                        <div class="flex items-center gap-2.5">
-                            <input type="checkbox" name="all_goals_completed" id="id_goals_completed"
-                                :checked="allCompleted()"
-                                class="w-5 h-5 rounded cursor-pointer accent-[var(--accent-primary)]">
-                            <label for="id_goals_completed" class="text-xs font-semibold text-[var(--text-primary)] cursor-pointer">
-                                All workout goals completed as prescribed
-                            </label>
-                        </div>
-                        <span class="text-[11px] text-[var(--text-muted)] tabular-nums shrink-0" x-text="`${exercises.filter(e => e.completed).length} of ${exercises.length} checked`"></span>
-                    </div>
-
-                    <!-- Notes / Reflections -->
-                    <div class="p-3.5 sm:p-4 space-y-1.5">
-                        <label for="id_workout_notes" class="block text-xs font-semibold text-[var(--text-secondary)]">
-                            Workout Notes &amp; Reflections (Optional)
-                        </label>
-                        <textarea name="notes" id="id_workout_notes" rows="3"
-                            x-model="notes"
-                            @input="saveProgress()"
-                            class="input-gym resize-none"
-                            placeholder="Log any personal records, mood, intensity adjustments, or how your sets felt..."></textarea>
-                    </div>
-                </div>
-
-                <!-- Submit Button -->
-                <button type="submit"
-                    class="btn-gym btn-primary-gym w-full text-sm font-semibold gap-2">
-                    <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
-                    </svg>
-                    <span>Save Workout</span>
-                </button>
-            </form>
         </div>
 
     </div>

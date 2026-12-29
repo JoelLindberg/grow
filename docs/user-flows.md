@@ -42,19 +42,18 @@ Intended usage workflow for performing a Workout:
 2. You will see the Dashboard with the **Weekly Schedule** widget at the top
 3. The top section of **Weekly Schedule** shows the `Workouts` scheduled for today
     - Scheduled `Workouts` that have been marked as completed are hidden
-4. You will have the options:
-    * Start workout
-    * Postpone workout for the next day
-    * Mark as skipped
-5. Starting the workout will take you to the `Workout Perform view` where you will see your `Workout` (list of exercises, sets, reps and weight)
-6. Next to each exercise in the list there will be pre-filled counters
-    - Sets display 0 / TOTAL SETS set in the `Workout` for the given exercise.
-    - Reps display the reps for the current set. The user can increment/decrement reps with + and - buttons.
-    - Weights display the weight for the current set. The user can increment/decrement weights with + and - buttons.
-    - Any increments/decrements are saved to cache/storage so progress is not lost if the app or page closes.
-7. A checkbox marks each exercise as completed and persists its status to cache/storage.
-8. When the user has completed all exercises, the workout is marked as completed.
-9. The user can then click **Save Workout** to record the session permanently in workout history.
+4. Click **Start Workout** to enter the active **Workout Perform** view immediately (no extra "Start Workout" button inside the session)
+5. Next to each exercise in the list there are pre-filled counters:
+    - Sets display `0 / TOTAL SETS` set in the `Workout` for the given exercise (`+` / `-` buttons).
+    - Reps display the reps for the current set (`+` / `-` buttons).
+    - Weights display the weight for the current set (`+` / `-` buttons).
+    - A checkbox marks each exercise as completed.
+    - All adjustments and completion states are persisted to `localStorage` so progress is not lost if the app or page closes.
+6. The bottom action bar provides three session actions:
+    - **Skip** (red): marks today's workout as skipped.
+    - **Postpone** (default): moves today's workout to tomorrow.
+    - **Done** (green): ends the active workout session without saving to the database yet, and navigates to the **Result Tracking — Save Workout Session** page.
+7. On the **Save Workout Session** page, review your recorded sets/reps/weights, set or adjust the **Date & Time**, answer the energy/recovery and goals questions, add optional notes, and click the green **Save Workout** button to record the session permanently in workout history.
 
 
 ## Edit Workout (Create, Edit & Schedule a Workout)

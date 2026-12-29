@@ -591,18 +591,40 @@ class WorkoutExecutionAndResultTrackingTests(TestCase):
         )
 
     def test_workout_today_view_renders_scheduled_workout(self):
-        """Verify /workouts/today/ displays today's workout with 0 / TOTAL SETS and localStorage persistence."""
+        """
+        Verify /workouts/today/ opens directly into the active workout with 0 / TOTAL SETS,
+        localStorage persistence, and bottom Skip (red), Postpone, and Done (green) buttons,
+        and /workouts/today/finish/ renders the Result Tracking — Save Workout Session page.
+        """
         res = self.client.get(reverse("workouts:workout_today"))
         self.assertEqual(res.status_code, 200)
         self.assertContains(res, "Daily Power Routine")
-        self.assertContains(res, "Start Workout")
-        self.assertContains(res, "Postpone for Next Day")
-        self.assertContains(res, "Mark as Skipped")
+        self.assertNotContains(res, "Start Workout")
+        self.assertNotContains(res, "Postpone for Next Day")
+        self.assertNotContains(res, "Mark as Skipped")
+        self.assertNotContains(res, "Save Workout Session")
+        self.assertContains(res, "badge-danger")
+        self.assertContains(res, "Skip")
+        self.assertContains(res, "Postpone")
+        self.assertContains(res, "btn-success-gym")
+        self.assertContains(res, "Done")
+        self.assertContains(res, reverse("workouts:workout_finish"))
         self.assertContains(res, "Push-Up - Normal")
         self.assertContains(res, '"completed_sets": 0')
         self.assertContains(res, '"target_sets": 3')
         self.assertContains(res, "grow_workout_progress_")
         self.assertContains(res, "saveProgress()")
+
+        # Result Tracking / Save Workout Session page
+        finish_res = self.client.get(
+            reverse("workouts:workout_finish") + f"?workout={self.workout.id}"
+        )
+        self.assertEqual(finish_res.status_code, 200)
+        self.assertContains(finish_res, "Save Workout Session")
+        self.assertContains(finish_res, 'name="completed_at"')
+        self.assertContains(finish_res, "btn-success-gym")
+        self.assertContains(finish_res, "Save Workout")
+        self.assertContains(finish_res, "grow_workout_progress_")
 
     def test_dashboard_hides_completed_workouts_and_shows_all_completed_message(self):
         """
@@ -701,6 +723,7 @@ class WorkoutExecutionAndResultTrackingTests(TestCase):
         post_data = {
             "workout_id": self.workout.id,
             "workout_name": self.workout.name,
+            "completed_at": "2026-03-10T18:30",
             "well_rested": "0",  # User reported feeling fatigued
             "all_goals_completed": "1",
             "notes": "Good pump, but muscles felt tight and tired. Need more rest.",
@@ -717,6 +740,9 @@ class WorkoutExecutionAndResultTrackingTests(TestCase):
         log = WorkoutLog.objects.filter(user=self.user, status="completed").first()
         self.assertIsNotNone(log)
         self.assertEqual(log.workout, self.workout)
+        self.assertEqual(log.date, datetime.date(2026, 3, 10))
+        self.assertEqual(log.completed_at.hour, 18)
+        self.assertEqual(log.completed_at.minute, 30)
         self.assertTrue(log.all_goals_completed)
         self.assertFalse(log.well_rested)  # Correctly captured fatigued flag
         self.assertIn("Need more rest", log.notes)
