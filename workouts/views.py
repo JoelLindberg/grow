@@ -391,6 +391,16 @@ def workout_edit_view(request, workout_id):
     exercise_form = WorkoutExerciseForm()
     exercises = workout.workout_exercises.select_related("exercise").order_by("order", "id")
     available_exercises = Exercise.objects.all().order_by("muscle_group", "name")
+    available_exercises_data = []
+    for ex in available_exercises:
+        available_exercises_data.append(
+            {
+                "id": ex.id,
+                "name": ex.name,
+                "muscle_group": ex.muscle_group,
+                "label": f"{ex.name} ({ex.muscle_group})",
+            }
+        )
 
     return render(
         request,
@@ -403,6 +413,7 @@ def workout_edit_view(request, workout_id):
             "exercise_form": exercise_form,
             "exercises": exercises,
             "available_exercises": available_exercises,
+            "available_exercises_data": available_exercises_data,
             "day_choices": DAY_CHOICES,
         },
     )
