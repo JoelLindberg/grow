@@ -1,4 +1,6 @@
-from django.contrib import admin
+from django.contrib import admin, messages
+from django.shortcuts import redirect
+from django.urls import path
 from workouts.models import (
     Exercise,
     WeightEntry,
@@ -7,6 +9,7 @@ from workouts.models import (
     WorkoutLog,
     WorkoutSchedule,
 )
+from workouts.services import sync_core_exercises
 
 
 class WorkoutExerciseInline(admin.TabularInline):
@@ -18,9 +21,38 @@ class WorkoutExerciseInline(admin.TabularInline):
 
 @admin.register(Exercise)
 class ExerciseAdmin(admin.ModelAdmin):
-    list_display = ("name", "muscle_group", "created_at")
-    list_filter = ("muscle_group",)
-    search_fields = ("name", "description")
+    change_list_template = "admin/workouts/exercise/change_list.html"
+    list_display = ("name", "slug", "muscle_group", "secondary_groups_display", "is_core", "created_at")
+    list_filter = ("muscle_group", "is_core")
+    search_fields = ("name", "slug", "description")
+
+    @admin.display(description="Secondary Groups")
+    def secondary_groups_display(self, obj):
+        if not obj.secondary_muscle_groups:
+            return "—"
+        return ", ".join(obj.secondary_muscle_groups)
+
+    def get_urls(self):
+        urls = super().get_urls()
+        custom_urls = [
+            path(
+                "sync-core/",
+                self.admin_site.admin_view(self.sync_core_view),
+                name="workouts_exercise_sync_core",
+            ),
+        ]
+        return custom_urls + urls
+
+    def sync_core_view(self, request):
+        if request.method == "POST":
+            result = sync_core_exercises()
+            self.message_user(
+                request,
+                f"Core exercises synced from JSON: {result['created']} created, "
+                f"{result['updated']} updated ({result['total']} total).",
+                level=messages.SUCCESS,
+            )
+        return redirect("admin:workouts_exercise_changelist")
 
 
 @admin.register(Workout)

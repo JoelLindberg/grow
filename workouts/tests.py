@@ -1,7 +1,12 @@
 import datetime
+import io
+import json
+import tempfile
 from decimal import Decimal
+from pathlib import Path
 
 from django.contrib.auth import get_user_model
+from django.core.management import call_command
 from django.test import Client, RequestFactory, TestCase
 from django.urls import reverse
 from django.utils import timezone
@@ -18,6 +23,7 @@ from workouts.models import (
     WorkoutPlan,
     WorkoutSchedule,
 )
+from workouts.services import sync_core_exercises
 
 User = get_user_model()
 
@@ -51,10 +57,10 @@ class HomeExerciseDatabaseTests(TestCase):
 
     def test_home_exercise_variations_exist(self):
         # Push-up variations (normal, narrow, wide, decline)
-        self.assertTrue(Exercise.objects.filter(name="Push-Up - Normal").exists())
-        self.assertTrue(Exercise.objects.filter(name="Push-Up - Narrow / Diamond").exists())
-        self.assertTrue(Exercise.objects.filter(name="Push-Up - Wide").exists())
-        self.assertTrue(Exercise.objects.filter(name="Push-Up - Decline").exists())
+        self.assertTrue(Exercise.objects.filter(name="Push-up - Normal").exists())
+        self.assertTrue(Exercise.objects.filter(name="Push-up - Narrow / Diamond").exists())
+        self.assertTrue(Exercise.objects.filter(name="Push-up - Wide").exists())
+        self.assertTrue(Exercise.objects.filter(name="Push-up - Decline").exists())
 
         # Squat variations (normal, wide / sumo)
         self.assertTrue(Exercise.objects.filter(name="Squat - Normal Stance").exists())
@@ -75,7 +81,7 @@ class WorkoutModelTests(TestCase):
     def setUp(self):
         self.user = User.objects.create_user(username="gym_rat", password="StrongPassword123!")
         self.pushup_normal = Exercise.objects.get_or_create(
-            name="Push-Up - Normal",
+            name="Push-up - Normal",
             defaults={"muscle_group": "Chest", "description": "Pushup"},
         )[0]
         self.pullover = Exercise.objects.get_or_create(
@@ -153,7 +159,7 @@ class WorkoutWorkflowTests(TestCase):
         self.client.force_login(self.user)
 
         self.pushup_normal = Exercise.objects.get_or_create(
-            name="Push-Up - Normal",
+            name="Push-up - Normal",
             defaults={"muscle_group": "Chest", "description": "Pushup"},
         )[0]
         self.pullover = Exercise.objects.get_or_create(
@@ -349,7 +355,7 @@ class WorkoutScheduleTests(TestCase):
         self.user = User.objects.create_user(username="scheduler_user", password="StrongPassword123!")
         self.client.force_login(self.user)
         self.pushup = Exercise.objects.get_or_create(
-            name="Push-Up - Normal",
+            name="Push-up - Normal",
             defaults={"muscle_group": "Chest", "description": "Pushup"},
         )[0]
         self.squat = Exercise.objects.get_or_create(
@@ -567,7 +573,7 @@ class WorkoutExecutionAndResultTrackingTests(TestCase):
         self.client.force_login(self.user)
 
         self.pushup = Exercise.objects.get_or_create(
-            name="Push-Up - Normal",
+            name="Push-up - Normal",
             defaults={"muscle_group": "Chest", "description": "Pushup"},
         )[0]
         self.wheel = Exercise.objects.get_or_create(
@@ -609,7 +615,7 @@ class WorkoutExecutionAndResultTrackingTests(TestCase):
         self.assertContains(res, "btn-success-gym")
         self.assertContains(res, "Done")
         self.assertContains(res, reverse("workouts:workout_finish"))
-        self.assertContains(res, "Push-Up - Normal")
+        self.assertContains(res, "Push-up - Normal")
         self.assertContains(res, '"completed_sets": 0')
         self.assertContains(res, '"target_sets": 3')
         self.assertContains(res, "grow_workout_progress_")
@@ -990,3 +996,90 @@ class WeightTrackingTests(TestCase):
         self.assertEqual(res_30d.status_code, 200)
         self.assertContains(res_30d, "2 entries")
         self.assertContains(res_30d, "-0.7 kg")
+
+
+class CoreExerciseSyncTests(TestCase):
+    """
+    Tests for repo-managed core exercises:
+    - Stable `slug`, `is_core`, and `secondary_muscle_groups`
+    - Renaming a core exercise by `slug` updates the existing row without creating duplicates
+    - Custom user exercises (`is_core=False`) remain untouched
+    - `sync_exercises` management command and Django Admin sync trigger
+    """
+
+    def test_seeded_core_exercises_have_slug_is_core_and_secondary_groups(self):
+        pushup = Exercise.objects.get(slug="push-up-normal")
+        self.assertEqual(pushup.name, "Push-up - Normal")
+        self.assertTrue(pushup.is_core)
+        self.assertEqual(pushup.muscle_group, "Chest")
+        self.assertIn("Arms", pushup.secondary_muscle_groups)
+        self.assertIn("Core", pushup.secondary_muscle_groups)
+        self.assertEqual(pushup.all_muscle_groups, ["Chest", "Arms", "Core"])
+
+        # Newly added exercises exist
+        self.assertTrue(Exercise.objects.filter(slug="rdl-barbell", is_core=True).exists())
+        self.assertTrue(Exercise.objects.filter(slug="spider-crawl-floor", is_core=True).exists())
+        self.assertTrue(Exercise.objects.filter(slug="bear-crawl", is_core=True).exists())
+
+    def test_sync_renames_by_slug_without_duplicating_and_preserves_custom_exercises(self):
+        pushup = Exercise.objects.get(slug="push-up-normal")
+        original_id = pushup.id
+
+        # Create a custom user exercise
+        custom = Exercise.objects.create(
+            name="My Custom Band Pull",
+            muscle_group="Back",
+            is_core=False,
+            description="User-defined custom exercise.",
+        )
+
+        # Simulate renaming Push-up - Normal in a JSON seed file while keeping the same slug
+        custom_json_data = [
+            {
+                "slug": "push-up-normal",
+                "name": "Push-up - Standard Floor",
+                "muscle_group": "Chest",
+                "secondary_muscle_groups": ["Arms", "Core", "Shoulders"],
+                "description": "Updated description.",
+            }
+        ]
+        with tempfile.NamedTemporaryFile(mode="w", suffix=".json", delete=False, encoding="utf-8") as tmp:
+            json.dump(custom_json_data, tmp)
+            tmp_path = Path(tmp.name)
+
+        try:
+            result = sync_core_exercises(json_path=tmp_path)
+            self.assertEqual(result["created"], 0)
+            self.assertEqual(result["updated"], 1)
+
+            pushup.refresh_from_db()
+            self.assertEqual(pushup.id, original_id)
+            self.assertEqual(pushup.name, "Push-up - Standard Floor")
+            self.assertIn("Shoulders", pushup.secondary_muscle_groups)
+            self.assertEqual(Exercise.objects.filter(slug="push-up-normal").count(), 1)
+
+            # Custom exercise untouched
+            custom.refresh_from_db()
+            self.assertFalse(custom.is_core)
+            self.assertEqual(custom.name, "My Custom Band Pull")
+        finally:
+            tmp_path.unlink(missing_ok=True)
+
+    def test_sync_exercises_management_command_and_admin_trigger(self):
+        out = io.StringIO()
+        call_command("sync_exercises", stdout=out)
+        output = out.getvalue()
+        self.assertIn("Core exercises synced:", output)
+        self.assertIn("0 created", output)
+
+        # Django Admin sync trigger (staff superuser)
+        admin_user = User.objects.create_superuser(
+            username="admin_sync",
+            email="admin@example.com",
+            password="StrongPassword123!",
+        )
+        client = Client()
+        client.force_login(admin_user)
+        sync_url = reverse("admin:workouts_exercise_sync_core")
+        res = client.post(sync_url)
+        self.assertRedirects(res, reverse("admin:workouts_exercise_changelist"))

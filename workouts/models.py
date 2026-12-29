@@ -19,8 +19,25 @@ class Exercise(models.Model):
         ("Full Body", "Full Body"),
     ]
 
+    slug = models.SlugField(
+        max_length=120,
+        unique=True,
+        null=True,
+        blank=True,
+        help_text="Stable identifier for repo-managed core exercises so names can be updated without creating duplicates.",
+    )
     name = models.CharField(max_length=100, unique=True)
     muscle_group = models.CharField(max_length=50, choices=MUSCLE_GROUP_CHOICES, db_index=True)
+    secondary_muscle_groups = models.JSONField(
+        default=list,
+        blank=True,
+        help_text="Optional secondary muscle groups targeted by compound exercises.",
+    )
+    is_core = models.BooleanField(
+        default=False,
+        db_index=True,
+        help_text="True for repo-managed core exercises; False for custom user exercises.",
+    )
     description = models.TextField(blank=True, default="")
     created_at = models.DateTimeField(auto_now_add=True)
 
@@ -28,6 +45,15 @@ class Exercise(models.Model):
         ordering = ["muscle_group", "name"]
         verbose_name = "Exercise"
         verbose_name_plural = "Exercises"
+
+    @property
+    def all_muscle_groups(self):
+        groups = [self.muscle_group]
+        if self.secondary_muscle_groups:
+            for mg in self.secondary_muscle_groups:
+                if mg and mg not in groups:
+                    groups.append(mg)
+        return groups
 
     def __str__(self):
         return f"{self.name} ({self.muscle_group})"

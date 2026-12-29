@@ -51,6 +51,9 @@ python manage.py check
 
 # Open Django shell
 python manage.py shell
+
+# Seed (sync) the DB with base exercises
+python manage.py sync_exercises
 ```
 
 ## Testing

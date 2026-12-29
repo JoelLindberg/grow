@@ -385,8 +385,10 @@ def workout_edit_view(request, workout_id):
         available_exercises_data.append(
             {
                 "id": ex.id,
+                "slug": ex.slug or "",
                 "name": ex.name,
                 "muscle_group": ex.muscle_group,
+                "secondary_muscle_groups": ex.secondary_muscle_groups or [],
                 "label": f"{ex.name} ({ex.muscle_group})",
             }
         )

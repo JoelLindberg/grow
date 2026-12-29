@@ -200,7 +200,17 @@
                     return this.exercisesCatalog;
                 }
                 return this.exercisesCatalog.filter(function (ex) {
-                    return ex.name.toLowerCase().includes(q) || ex.muscle_group.toLowerCase().includes(q);
+                    if (ex.name.toLowerCase().includes(q) || ex.muscle_group.toLowerCase().includes(q)) {
+                        return true;
+                    }
+                    if (Array.isArray(ex.secondary_muscle_groups)) {
+                        for (var i = 0; i < ex.secondary_muscle_groups.length; i++) {
+                            if (String(ex.secondary_muscle_groups[i]).toLowerCase().includes(q)) {
+                                return true;
+                            }
+                        }
+                    }
+                    return false;
                 });
             },
             onSearchInput() {
@@ -380,7 +390,12 @@
                                         ? 'bg-[var(--accent-subtle)] text-[var(--text-primary)]'
                                         : (highlightedIndex === idx ? 'bg-[var(--bg-surface)] text-[var(--text-primary)]' : 'text-[var(--text-primary)] hover:bg-[var(--bg-surface)]')">
                                     <span class="text-xs sm:text-sm font-medium truncate" x-text="ex.name"></span>
-                                    <span class="text-[10px] px-2 py-0.5 rounded-md badge-neutral shrink-0" x-text="ex.muscle_group"></span>
+                                    <div class="flex items-center gap-1 shrink-0">
+                                        <span class="text-[10px] px-2 py-0.5 rounded-md badge-neutral" x-text="ex.muscle_group"></span>
+                                        <template x-if="Array.isArray(ex.secondary_muscle_groups) && ex.secondary_muscle_groups.length > 0">
+                                            <span class="text-[10px] text-[var(--text-muted)]" x-text="'+' + ex.secondary_muscle_groups.join(', ')"></span>
+                                        </template>
+                                    </div>
                                 </button>
                             </template>
 
