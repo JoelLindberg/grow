@@ -472,9 +472,10 @@ class WorkoutScheduleTests(TestCase):
         self.user.profile.refresh_from_db()
         self.assertEqual(self.user.profile.week_start_day, "sunday")
 
-    def test_schedule_day_view_and_add_remove_workouts(self):
-        """Verify clicking on a day opens the day editor where Workouts can be added and removed."""
+    def test_schedule_inline_add_and_remove_workouts_without_edit_day_page(self):
+        """Verify Workouts can be added and removed directly on Weekly Schedule and Edit Day page is removed."""
         workout = Workout.objects.create(user=self.user, name="Monday Routine")
+        second_workout = Workout.objects.create(user=self.user, name="Core Finisher")
         WorkoutExercise.objects.create(
             workout=workout,
             exercise=self.squat,
@@ -482,28 +483,43 @@ class WorkoutScheduleTests(TestCase):
             target_reps=12,
         )
 
-        day_url = reverse("workouts:schedule_day", kwargs={"day_index": 0})  # Monday
-        res = self.client.get(day_url)
-        self.assertEqual(res.status_code, 200)
-        self.assertContains(res, "Monday Schedule")
-        self.assertContains(res, "Add Workout to Monday")
-        self.assertContains(res, "Monday Routine")
+        # Edit Day page no longer exists
+        removed_res = self.client.get("/workouts/schedule/0/")
+        self.assertEqual(removed_res.status_code, 404)
 
-        # Add workout to Monday
+        # Weekly Schedule view does not contain Edit Day button, has danger Clear All + Done in action bar
+        schedule_res = self.client.get(reverse("workouts:schedule"))
+        self.assertEqual(schedule_res.status_code, 200)
+        self.assertNotContains(schedule_res, "Edit Day")
+        self.assertContains(schedule_res, "+ Add Workout")
+        self.assertContains(schedule_res, "badge-danger")
+        self.assertContains(schedule_res, "Clear All Workouts")
+        self.assertContains(schedule_res, "Done")
+
+        # Add workout to Monday directly from Weekly Schedule
         add_url = reverse("workouts:schedule_day_workout_add", kwargs={"day_index": 0})
         add_res = self.client.post(add_url, {"workout_id": workout.id})
-        self.assertEqual(add_res.status_code, 302)
+        self.assertRedirects(add_res, reverse("workouts:schedule"))
 
         workout.refresh_from_db()
         self.assertIn(0, workout.scheduled_days)
 
-        # Remove workout from Monday
+        # Populated day still shows + Add Workout (since second_workout is available) and a remove button
+        populated_res = self.client.get(reverse("workouts:schedule"))
+        self.assertEqual(populated_res.status_code, 200)
+        self.assertContains(populated_res, "Monday Routine")
+        self.assertContains(populated_res, f'aria-label="Remove {workout.name} from Monday"')
+        self.assertContains(populated_res, "Add another workout to Monday.")
+        self.assertContains(populated_res, second_workout.name)
+
+        # Remove workout from Monday via HTMX returns updated schedule overview partial
         remove_url = reverse(
             "workouts:schedule_day_workout_remove",
             kwargs={"day_index": 0, "workout_id": workout.id},
         )
-        rem_res = self.client.post(remove_url)
-        self.assertEqual(rem_res.status_code, 302)
+        rem_res = self.client.post(remove_url, HTTP_HX_REQUEST="true")
+        self.assertEqual(rem_res.status_code, 200)
+        self.assertContains(rem_res, 'id="weekly-overview-container"')
 
         workout.refresh_from_db()
         self.assertNotIn(0, workout.scheduled_days)

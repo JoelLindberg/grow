@@ -97,6 +97,7 @@ def get_schedule_for_week(user):
                     "plan": w,  # template compatibility
                     "recurrence": "Weekly",
                     "exercises": exercises,
+                    "total_exercises": len(exercises),
                     "categories": w.category_summary,
                     "total_sets": w.total_sets,
                     "total_reps": w.total_reps,
@@ -117,12 +118,18 @@ def get_schedule_for_week(user):
                     "plan": w,  # template compatibility
                     "recurrence": ws.get_recurrence_display(),
                     "exercises": exercises,
+                    "total_exercises": len(exercises),
                     "categories": w.category_summary,
                     "total_sets": w.total_sets,
                     "total_reps": w.total_reps,
                 }
 
         workouts_list = list(day_workouts.values())
+        available_workouts = []
+        for w in workouts:
+            if w.id not in day_workouts:
+                available_workouts.append(w)
+
         total_exercises = 0
         total_sets = 0
         total_reps = 0
@@ -140,6 +147,7 @@ def get_schedule_for_week(user):
                 "is_today": is_today,
                 "workouts": workouts_list,
                 "plans": workouts_list,  # template compatibility
+                "available_workouts": available_workouts,
                 "workout_count": len(workouts_list),
                 "total_exercises": total_exercises,
                 "total_sets": total_sets,
@@ -996,59 +1004,10 @@ def schedule_week_start_preference_view(request):
 
 
 @login_required
-def schedule_day_view(request, day_index):
-    """
-    Edit the schedule for a specific day (User Flows: Weekly Schedule Step 4):
-    - Lists Workouts currently scheduled on that day.
-    - Allows adding and removing Workouts for that day.
-    - Schedule is updated/saved immediately after adding or removing a Workout.
-    """
-    if day_index < 0 or day_index > 6:
-        return HttpResponseBadRequest("Invalid day of week")
-
-    profile, week_days_data = get_schedule_for_week(request.user)
-    day_data = None
-    for d in week_days_data:
-        if d["day_index"] == day_index:
-            day_data = d
-            break
-
-    user_workouts = (
-        Workout.objects.filter(user=request.user)
-        .prefetch_related("workout_exercises__exercise")
-        .order_by("name")
-    )
-
-    scheduled_workout_ids = set()
-    if day_data:
-        for dw in day_data["workouts"]:
-            scheduled_workout_ids.add(dw["workout"].id)
-
-    available_workouts = []
-    for w in user_workouts:
-        if w.id not in scheduled_workout_ids:
-            available_workouts.append(w)
-
-    return render(
-        request,
-        "workouts/schedule_day.html",
-        {
-            "profile": profile,
-            "day_index": day_index,
-            "day_name": DAY_NAME_MAP[day_index],
-            "day_data": day_data,
-            "user_workouts": user_workouts,
-            "available_workouts": available_workouts,
-            "scheduled_workout_ids": scheduled_workout_ids,
-        },
-    )
-
-
-@login_required
 @require_POST
 def schedule_day_workout_add_view(request, day_index):
     """
-    Add one or more Workouts to the schedule for a specific day (User Flows: Weekly Schedule Steps 3 & 4).
+    Add one or more Workouts to the schedule for a specific day directly from Weekly Schedule.
     Immediately updates and saves the Workout's scheduled_days.
     """
     if day_index < 0 or day_index > 6:
@@ -1062,7 +1021,7 @@ def schedule_day_workout_add_view(request, day_index):
 
     if not workout_ids:
         messages.error(request, "Please select a workout to add.")
-        return redirect("workouts:schedule_day", day_index=day_index)
+        return redirect("workouts:schedule")
 
     added_names = []
     with transaction.atomic():
@@ -1076,20 +1035,31 @@ def schedule_day_workout_add_view(request, day_index):
             workout.save()
             added_names.append(workout.name)
 
+    if request.headers.get("HX-Request"):
+        profile, week_days_data = get_schedule_for_week(request.user)
+        user_workouts = Workout.objects.filter(user=request.user).order_by("name")
+        return render(
+            request,
+            "workouts/partials/schedule_week_overview.html",
+            {
+                "profile": profile,
+                "week_days_data": week_days_data,
+                "user_workouts": user_workouts,
+            },
+        )
+
     if added_names:
         names_str = ", ".join(added_names)
         messages.success(request, f"Added '{names_str}' to {DAY_NAME_MAP[day_index]}.")
 
-    if request.POST.get("next") == "schedule":
-        return redirect("workouts:schedule")
-    return redirect("workouts:schedule_day", day_index=day_index)
+    return redirect("workouts:schedule")
 
 
 @login_required
 @require_POST
 def schedule_day_workout_remove_view(request, day_index, workout_id):
     """
-    Remove a Workout from a specific day's schedule (User Flows: Weekly Schedule Step 4).
+    Remove a Workout from a specific day's schedule directly from Weekly Schedule.
     """
     if day_index < 0 or day_index > 6:
         return HttpResponseBadRequest("Invalid day of week")
@@ -1107,11 +1077,21 @@ def schedule_day_workout_remove_view(request, day_index, workout_id):
         day_of_week=day_index,
     ).delete()
 
-    messages.success(request, f"Removed '{workout.name}' from {DAY_NAME_MAP[day_index]}.")
+    if request.headers.get("HX-Request"):
+        profile, week_days_data = get_schedule_for_week(request.user)
+        user_workouts = Workout.objects.filter(user=request.user).order_by("name")
+        return render(
+            request,
+            "workouts/partials/schedule_week_overview.html",
+            {
+                "profile": profile,
+                "week_days_data": week_days_data,
+                "user_workouts": user_workouts,
+            },
+        )
 
-    if request.POST.get("next") == "schedule":
-        return redirect("workouts:schedule")
-    return redirect("workouts:schedule_day", day_index=day_index)
+    messages.success(request, f"Removed '{workout.name}' from {DAY_NAME_MAP[day_index]}.")
+    return redirect("workouts:schedule")
 
 
 @login_required
@@ -1165,9 +1145,7 @@ def schedule_workout_assign_view(request):
                 request,
                 f"Scheduled '{workout.name}' on {DAY_NAME_MAP.get(day_idx)}.",
             )
-            if request.POST.get("next") == "schedule":
-                return redirect("workouts:schedule")
-            return redirect("workouts:schedule_day", day_index=day_idx)
+            return redirect("workouts:schedule")
 
     messages.error(request, "Could not assign workout. Please verify the selections.")
     return redirect("workouts:schedule")

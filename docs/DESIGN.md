@@ -111,6 +111,10 @@ To ensure that every user action and its resulting feedback occur in the same vi
   - Main page content includes bottom clearance padding so the floating bottom bar never obscures list items or the footer.
 - **Desktop (`>= 640px`) — Sticky Top Action Bar**:
   - On desktop screens, `.subnav-shell` unifies the breadcrumb navigation and the action buttons into a single sticky crystallized glass bar at the top of the workspace (`position: sticky; top: 3.8125rem`), keeping breadcrumbs on the left and primary action buttons on the right.
+- **Consistent `"Done"` Exit Action on Edit Pages**:
+  - Every edit view (e.g., **Edit Workouts**, **Workout Editor**, **Edit Schedule**) includes a `"Done"` button on the **right side** of `.subnav-actions` that returns the user **one step back** to the parent view.
+  - Mobile users should never have to rely solely on top breadcrumbs or the header logo to exit an editing flow.
+  - Destructive bulk actions (such as `"Clear All Workouts"` in **Edit Schedule**) belong on the **left side** of `.subnav-actions` styled with the semantic warning/danger tokens (`.badge-danger`) to clearly distinguish them from safe navigation actions.
 
 ### 3. Safe Area Insets (`env(safe-area-inset-bottom)`)
 - Mobile browsers and installed PWAs on iOS and Android display system home indicator bars at the bottom of the screen.

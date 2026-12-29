@@ -18,19 +18,19 @@
         </div>
 
         <div class="subnav-actions">
-            <a href="{% url 'workouts:workout_list' %}"
-                class="btn-gym btn-secondary-gym px-4 text-xs sm:text-sm font-semibold">
-                Workouts
-            </a>
             <form method="post" action="{% url 'workouts:schedule_clear_all' %}"
                 onsubmit="return confirm('Clear all workouts from the weekly schedule?');"
                 class="inline m-0">
                 {% csrf_token %}
                 <button type="submit"
-                    class="btn-gym btn-secondary-gym px-3.5 text-xs sm:text-sm font-medium text-[var(--text-muted)] hover:text-[var(--status-danger)]">
+                    class="btn-gym badge-danger px-3.5 text-xs sm:text-sm font-semibold">
                     Clear All Workouts
                 </button>
             </form>
+            <a href="{% url 'dashboard' %}"
+                class="btn-gym btn-secondary-gym px-4 text-xs sm:text-sm font-semibold">
+                Done
+            </a>
         </div>
     </div>
 
@@ -41,7 +41,7 @@
             Weekly Schedule
         </h1>
         <p class="text-xs sm:text-sm text-[var(--text-muted)] mt-0.5">
-            Schedule your workouts across the week. Tap any day to add or remove workouts.
+            Schedule your workouts across the week. Add or remove workouts directly on each day.
         </p>
     </div>
 

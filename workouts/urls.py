@@ -34,7 +34,6 @@ urlpatterns = [
     path("schedule/", views.schedule_week_view, name="schedule"),
     path("schedule/settings/week-start/", views.schedule_week_start_preference_view, name="schedule_week_start"),
     path("schedule/clear/", views.schedule_clear_all_view, name="schedule_clear_all"),
-    path("schedule/<int:day_index>/", views.schedule_day_view, name="schedule_day"),
     path("schedule/<int:day_index>/workouts/add/", views.schedule_day_workout_add_view, name="schedule_day_workout_add"),
     path("schedule/<int:day_index>/workouts/<int:workout_id>/remove/", views.schedule_day_workout_remove_view, name="schedule_day_workout_remove"),
     path("schedule/assign-workout/", views.schedule_workout_assign_view, name="schedule_workout_assign"),

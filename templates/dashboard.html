@@ -164,7 +164,7 @@
             {% if scheduled_week_days %}
             <div class="card-theme divide-y divide-[var(--border-subtle)] overflow-hidden">
                 {% for day in scheduled_week_days %}
-                <a href="{% url 'workouts:schedule_day' day.day_index %}"
+                <a href="{% url 'workouts:schedule' %}#day-card-{{ day.day_index }}"
                     class="px-3.5 py-2.5 flex items-center justify-between gap-3 hover:bg-[var(--bg-surface-elevated)] transition-colors
                         {% if day.is_today %}bg-[var(--accent-subtle)]{% endif %}">
                     <div class="flex items-center gap-2.5 min-w-0">
