@@ -317,29 +317,6 @@ def dashboard_view(request):
 
 
 @login_required
-def workout_list_view(request):
-    """
-    Display all workouts belonging to the authenticated user.
-    Provides entry point for creating new workouts, editing existing ones,
-    and scheduling workouts across days of the week directly on the card.
-    """
-    workouts = (
-        Workout.objects.filter(user=request.user)
-        .prefetch_related("workout_exercises__exercise")
-        .order_by("-updated_at")
-    )
-    return render(
-        request,
-        "workouts/workout_list.html",
-        {
-            "workouts": workouts,
-            "plans": workouts,  # compatibility
-            "day_choices": DAY_CHOICES,
-        },
-    )
-
-
-@login_required
 def workout_create_view(request):
     """
     Create a new workout and immediately launch the workout editor.
@@ -390,12 +367,12 @@ def workout_edit_view(request, workout_id):
                     f'<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold badge-success">'
                     f'✓ Workout Saved ({days_display})'
                     f'</span>'
-                    f'<span id="workout-scheduled-days-{workout.id}" hx-swap-oob="true" class="text-xs font-semibold text-accent ml-1">'
+                    f'<span id="workout-scheduled-days-{workout.id}" hx-swap-oob="true" class="px-2 py-0.5 rounded-md text-[11px] font-medium badge-accent">'
                     f'{days_display}'
                     f'</span>'
                 )
             if request.POST.get("next") == "list":
-                return redirect("workouts:workout_list")
+                return redirect("dashboard")
             return redirect("workouts:workout_edit", workout_id=workout.id)
     else:
         workout_form = WorkoutForm(instance=workout)
@@ -441,7 +418,7 @@ def workout_delete_view(request, workout_id):
     name = workout.name
     workout.delete()
     messages.success(request, f"Workout '{name}' has been deleted.")
-    return redirect("workouts:workout_list")
+    return redirect("dashboard")
 
 
 @login_required
@@ -1585,7 +1562,6 @@ def weight_delete_view(request, entry_id):
 # Backward Compatibility View Aliases
 # -----------------------------------------------------------------------------
 
-plan_list_view = workout_list_view
 plan_create_view = workout_create_view
 plan_edit_view = workout_edit_view
 plan_delete_view = workout_delete_view

@@ -5,7 +5,6 @@ app_name = "workouts"
 
 urlpatterns = [
     # Workout Management (PRD: Workouts)
-    path("", views.workout_list_view, name="workout_list"),
     path("create/", views.workout_create_view, name="workout_create"),
     path("<int:workout_id>/edit/", views.workout_edit_view, name="workout_edit"),
     path("<int:workout_id>/delete/", views.workout_delete_view, name="workout_delete"),
@@ -40,7 +39,6 @@ urlpatterns = [
     path("schedule/assignment/<int:schedule_id>/delete/", views.schedule_assignment_delete_view, name="schedule_assignment_delete"),
 
     # Backward Compatibility Aliases for Plans
-    path("plans/", views.workout_list_view, name="plan_list"),
     path("plans/create/", views.workout_create_view, name="plan_create"),
     path("plans/<int:workout_id>/edit/", views.workout_edit_view, name="plan_edit"),
     path("plans/<int:workout_id>/delete/", views.workout_delete_view, name="plan_delete"),

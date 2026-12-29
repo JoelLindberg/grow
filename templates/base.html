@@ -102,10 +102,6 @@
                         class="btn-gym px-3 text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)]">
                         Today
                     </a>
-                    <a href="{% url 'workouts:workout_list' %}"
-                        class="btn-gym px-3 text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)]">
-                        Workouts
-                    </a>
                     <a href="{% url 'workouts:schedule' %}"
                         class="btn-gym px-3 text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)]">
                         Schedule
@@ -188,13 +184,6 @@
                 <a href="{% url 'dashboard' %}"
                     class="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl flex items-center justify-between text-sm font-medium text-[var(--text-primary)] hover:bg-[var(--bg-surface-elevated)] transition-colors">
                     <span>Today's Session</span>
-                    <svg class="w-4 h-4 text-[var(--text-muted)]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" />
-                    </svg>
-                </a>
-                <a href="{% url 'workouts:workout_list' %}"
-                    class="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl flex items-center justify-between text-sm font-medium text-[var(--text-primary)] hover:bg-[var(--bg-surface-elevated)] transition-colors">
-                    <span>Workouts</span>
                     <svg class="w-4 h-4 text-[var(--text-muted)]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" />
                     </svg>

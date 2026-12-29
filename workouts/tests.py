@@ -167,20 +167,16 @@ class WorkoutWorkflowTests(TestCase):
 
     def test_unauthenticated_access_redirects_to_login(self):
         self.client.logout()
-        url = reverse("workouts:workout_list")
+        url = reverse("workouts:workout_create")
         response = self.client.get(url)
         self.assertEqual(response.status_code, 302)
         self.assertIn("/accounts/login/", response.url)
 
-    def test_workout_list_view_empty_state_and_populated(self):
-        response = self.client.get(reverse("workouts:workout_list"))
-        self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "No Workouts Created Yet")
-
-        workout = Workout.objects.create(user=self.user, name="Home Strength")
-        response = self.client.get(reverse("workouts:workout_list"))
-        self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "Home Strength")
+    def test_workout_list_page_removed(self):
+        response = self.client.get("/workouts/")
+        self.assertEqual(response.status_code, 404)
+        dash_res = self.client.get(reverse("dashboard"))
+        self.assertNotContains(dash_res, "Edit Workouts")
 
     def test_workout_create_workflow(self):
         url = reverse("workouts:workout_create")
@@ -241,15 +237,15 @@ class WorkoutWorkflowTests(TestCase):
         self.assertEqual(ordered_exercises[0].id, we2.id)
         self.assertEqual(ordered_exercises[1].id, we1.id)
 
-    def test_workout_editor_modal_and_subnav_and_workout_list_scheduling(self):
+    def test_workout_editor_modal_subnav_and_schedule_days(self):
         """
-        Verify Workout Editor uses the adaptive subnav + crystallized glass modal
-        (without inline Workout Schedule / Save Workout), and Workouts list view
-        allows selecting scheduled days and saving the Workout in place.
+        Verify Workout Editor uses the adaptive subnav + crystallized glass modal,
+        includes the auto-saving Schedule Days Mon-Sun selector at the bottom,
+        and Done returns to the dashboard.
         """
         workout = Workout.objects.create(user=self.user, name="Adaptive UI Workout")
 
-        # 1. Workout Editor view
+        # 1. Workout Editor view includes modal, searchable combobox, Schedule Days, and Done button
         editor_res = self.client.get(reverse("workouts:workout_edit", kwargs={"workout_id": workout.id}))
         self.assertEqual(editor_res.status_code, 200)
         self.assertContains(editor_res, 'class="subnav-shell"')
@@ -258,24 +254,17 @@ class WorkoutWorkflowTests(TestCase):
         self.assertContains(editor_res, 'id="available-exercises-data"')
         self.assertContains(editor_res, 'id="exercise-options-list"')
         self.assertContains(editor_res, 'class="modal-glass"')
-        self.assertNotContains(editor_res, "Workout Schedule")
+        self.assertContains(editor_res, "Schedule Days")
+        self.assertContains(editor_res, 'hx-trigger="change"')
+        self.assertContains(editor_res, f'id="workout-scheduled-days-{workout.id}"')
         self.assertNotContains(editor_res, "Save Workout")
+        self.assertContains(editor_res, "Done")
 
-        # 2. Workouts List view includes auto-saving days-of-the-week selector and Done button (no Save Workout button)
-        list_res = self.client.get(reverse("workouts:workout_list"))
-        self.assertEqual(list_res.status_code, 200)
-        self.assertContains(list_res, 'class="subnav-shell"')
-        self.assertContains(list_res, "Schedule Days")
-        self.assertContains(list_res, 'hx-trigger="change"')
-        self.assertContains(list_res, f'id="workout-scheduled-days-{workout.id}"')
-        self.assertNotContains(list_res, "Save Workout")
-        self.assertContains(list_res, "Done")
-
-        # 3. Saving scheduled days via HTMX from the Workouts list returns inline confirmation + OOB scheduled label
+        # 2. Saving scheduled days via HTMX from Workout Editor returns inline confirmation + OOB scheduled label
         edit_url = reverse("workouts:workout_edit", kwargs={"workout_id": workout.id})
         htmx_save = self.client.post(
             edit_url,
-            {"name": workout.name, "description": "", "days": ["1", "4"], "next": "list"},
+            {"name": workout.name, "description": "", "days": ["1", "4"]},
             HTTP_HX_REQUEST="true",
         )
         self.assertEqual(htmx_save.status_code, 200)
@@ -751,6 +740,39 @@ class WorkoutExecutionAndResultTrackingTests(TestCase):
         self.assertContains(res, "Fatigue Logged")
         self.assertContains(res, "All Goals Completed")
         self.assertContains(res, "Tired hamstrings")
+
+    def test_dashboard_workouts_list_empty_and_populated_with_delete(self):
+        """
+        Verify dashboard Workouts card shows empty state copy with link when no workouts exist,
+        and lists name, target muscle groups, total sets, Edit pen link, and Delete bin action
+        when workouts exist.
+        """
+        empty_user = User.objects.create_user(username="fresh_user", password="StrongPassword123!")
+        self.client.force_login(empty_user)
+        res_empty = self.client.get(reverse("dashboard"))
+        self.assertEqual(res_empty.status_code, 200)
+        self.assertContains(res_empty, "No Workouts created yet.")
+        self.assertContains(res_empty, "Click here")
+        self.assertContains(res_empty, "+ Add Workout")
+        self.assertContains(res_empty, reverse("workouts:workout_create"))
+
+        # Switch back to self.user who has self.workout with self.we1 (3 sets, Chest)
+        self.client.force_login(self.user)
+        res = self.client.get(reverse("dashboard"))
+        self.assertEqual(res.status_code, 200)
+        self.assertContains(res, self.workout.name)
+        self.assertContains(res, "Chest")
+        self.assertContains(res, "3 sets")
+        self.assertContains(res, reverse("workouts:workout_edit", args=[self.workout.id]))
+        self.assertContains(res, reverse("workouts:workout_delete", args=[self.workout.id]))
+
+        # Delete from dashboard redirects back to dashboard
+        del_res = self.client.post(
+            reverse("workouts:workout_delete", args=[self.workout.id]),
+            {"next": "dashboard"},
+        )
+        self.assertRedirects(del_res, reverse("dashboard"))
+        self.assertFalse(Workout.objects.filter(id=self.workout.id).exists())
 
 
 class WeightTrackingTests(TestCase):
