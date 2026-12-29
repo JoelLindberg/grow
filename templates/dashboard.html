@@ -57,6 +57,31 @@
     </div>
     {% endif %}
 
+    <!-- New User Getting Started Info Banner (Shown when no Workouts exist yet) -->
+    {% if not has_workouts %}
+    <div id="getting-started-banner" class="card-theme !border-[var(--accent-border)] bg-[var(--accent-subtle)] p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div class="flex items-start gap-3">
+            <span class="w-8 h-8 rounded-full badge-accent flex items-center justify-center shrink-0 mt-0.5" aria-hidden="true">
+                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M12 22a10 10 0 100-20 10 10 0 000 20z" />
+                </svg>
+            </span>
+            <div class="space-y-1">
+                <h2 class="text-sm sm:text-base font-bold text-[var(--text-primary)]">
+                    Get started with Workout tracking
+                </h2>
+                <p class="text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed">
+                    To start tracking workouts, first create a <strong>Workout</strong> and then <strong>schedule</strong> it on one or more days of the week.
+                </p>
+            </div>
+        </div>
+        <a href="{% url 'workouts:workout_create' %}"
+            class="btn-gym btn-primary-gym px-4 text-xs sm:text-sm font-semibold shrink-0 self-start sm:self-auto">
+            + Add Workout
+        </a>
+    </div>
+    {% endif %}
+
     <!-- Dashboard Widgets Grid -->
     <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
 

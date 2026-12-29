@@ -5,7 +5,8 @@
 ## Dashboard
 
 1. Login
-2. You will see a dashboard with widgets (ordered for quick workout access):
+2. If no `Workouts` exist yet, a getting-started info banner appears at the very top explaining that you need to create a Workout and schedule it to start tracking, with a **+ Add Workout** button.
+3. You will see a dashboard with widgets (ordered for quick workout access):
     - **Weekly Schedule** (top widget — first thing seen after login)
       - Today's scheduled workout(s):
         - A "Start Workout" button is displayed next to each scheduled workout
@@ -78,7 +79,7 @@ There is no separate **Edit Workouts** overview page—workouts are managed dire
     * Edit exercises
         * Click edit exercise (pen icon)
         * Change sets, reps, or weight and click **Save Exercise**
-    * Schedule Days (bottom of **Edit Workout**)
+    * Schedule Days (top of **Edit Workout**)
         * Toggle any Mon–Sun buttons to schedule the workout on those days of the week
         * Changes **auto-save immediately on click** via HTMX (no separate Save button needed)
 4. When done editing, click **Done** (right side of the bottom/top action bar) or the `< Today` breadcrumb to return to the Dashboard.
