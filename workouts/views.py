@@ -377,9 +377,13 @@ def workout_edit_view(request, workout_id):
             workout_form.save()
             messages.success(request, f"Saved workout '{workout.name}'.")
             if request.headers.get("HX-Request"):
+                days_display = workout.scheduled_days_display
                 return HttpResponse(
                     f'<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold badge-success">'
-                    f'✓ Workout Saved ({workout.scheduled_days_display})'
+                    f'✓ Workout Saved ({days_display})'
+                    f'</span>'
+                    f'<span id="workout-scheduled-days-{workout.id}" hx-swap-oob="true" class="text-xs font-semibold text-accent ml-1">'
+                    f'{days_display}'
                     f'</span>'
                 )
             if request.POST.get("next") == "list":

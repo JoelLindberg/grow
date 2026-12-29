@@ -261,14 +261,17 @@ class WorkoutWorkflowTests(TestCase):
         self.assertNotContains(editor_res, "Workout Schedule")
         self.assertNotContains(editor_res, "Save Workout")
 
-        # 2. Workouts List view includes days-of-the-week selector and Save Workout button
+        # 2. Workouts List view includes auto-saving days-of-the-week selector and Done button (no Save Workout button)
         list_res = self.client.get(reverse("workouts:workout_list"))
         self.assertEqual(list_res.status_code, 200)
         self.assertContains(list_res, 'class="subnav-shell"')
         self.assertContains(list_res, "Schedule Days")
-        self.assertContains(list_res, "Save Workout")
+        self.assertContains(list_res, 'hx-trigger="change"')
+        self.assertContains(list_res, f'id="workout-scheduled-days-{workout.id}"')
+        self.assertNotContains(list_res, "Save Workout")
+        self.assertContains(list_res, "Done")
 
-        # 3. Saving scheduled days via HTMX from the Workouts list returns inline confirmation
+        # 3. Saving scheduled days via HTMX from the Workouts list returns inline confirmation + OOB scheduled label
         edit_url = reverse("workouts:workout_edit", kwargs={"workout_id": workout.id})
         htmx_save = self.client.post(
             edit_url,
@@ -277,6 +280,8 @@ class WorkoutWorkflowTests(TestCase):
         )
         self.assertEqual(htmx_save.status_code, 200)
         self.assertContains(htmx_save, "✓ Workout Saved (Tue, Fri)")
+        self.assertContains(htmx_save, f'id="workout-scheduled-days-{workout.id}"')
+        self.assertContains(htmx_save, 'hx-swap-oob="true"')
         workout.refresh_from_db()
         self.assertEqual(workout.scheduled_days, [1, 4])
 
