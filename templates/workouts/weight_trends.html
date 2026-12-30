@@ -1,0 +1,480 @@
+{% extends "base.html" %}
+
+{% block title %}Weight Trends — GROW{% endblock %}
+
+{% block content %}
+<div class="space-y-6" x-data="{
+    modalMode: 'add',
+    formAction: '{% url 'workouts:weight_add' %}',
+    weightValue: '{{ default_weight_value|escapejs }}',
+    recordedAt: '{{ now_local_input }}',
+    notes: '',
+    stepWeight(delta) {
+        var cur = window.growParseDecimal(this.weightValue);
+        if (Number.isNaN(cur)) cur = 75;
+        var next = Math.round((cur + delta) * 10) / 10;
+        if (next >= 1 && next <= 500) {
+            this.weightValue = window.growFormatDecimal(next);
+        }
+    },
+    selectedPoint: {% if chart_data %}{{ chart_data.points|length|add:'-1' }}{% else %}-1{% endif %},
+    points: [
+        {% if chart_data %}
+        {% for pt in chart_data.points %}
+        {
+            index: {{ pt.index }},
+            weightDisplay: '{{ pt.weight_display|escapejs }}',
+            dateLabel: '{{ pt.date_label|escapejs }}',
+            timeLabel: '{{ pt.time_label|escapejs }}',
+            notes: '{{ pt.notes|escapejs }}'
+        }{% if not forloop.last %},{% endif %}
+        {% endfor %}
+        {% endif %}
+    ],
+    formatLocalNow() {
+        var now = new Date();
+        var pad = function (n) { return String(n).padStart(2, '0'); };
+        return now.getFullYear() + '-' + pad(now.getMonth() + 1) + '-' + pad(now.getDate()) + 'T' + pad(now.getHours()) + ':' + pad(now.getMinutes());
+    },
+    openAddModal() {
+        this.modalMode = 'add';
+        this.formAction = '{% url 'workouts:weight_add' %}';
+        this.weightValue = '{{ default_weight_value|escapejs }}';
+        this.recordedAt = this.formatLocalNow();
+        this.notes = '';
+        var dialog = document.getElementById('weight-entry-modal');
+        if (dialog && typeof dialog.showModal === 'function') {
+            dialog.showModal();
+        }
+    },
+    openEditModal(actionUrl, weightVal, recordedVal, notesVal) {
+        this.modalMode = 'edit';
+        this.formAction = actionUrl;
+        this.weightValue = String(weightVal);
+        this.recordedAt = recordedVal;
+        this.notes = notesVal || '';
+        var dialog = document.getElementById('weight-entry-modal');
+        if (dialog && typeof dialog.showModal === 'function') {
+            dialog.showModal();
+        }
+    },
+    closeModal() {
+        var dialog = document.getElementById('weight-entry-modal');
+        if (dialog && dialog.open) {
+            dialog.close();
+        }
+    },
+    get activePoint() {
+        if (this.selectedPoint >= 0 && this.selectedPoint < this.points.length) {
+            return this.points[this.selectedPoint];
+        }
+        return null;
+    }
+}">
+
+    <!-- Adaptive Sub-Navigation (Sticky Top Breadcrumbs + Mobile Bottom / Desktop Top Action Bar) -->
+    <div class="subnav-shell">
+        <div class="subnav-breadcrumbs">
+            <a href="{% url 'dashboard' %}"
+                class="inline-flex items-center gap-1.5 min-h-[36px] text-xs font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors">
+                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7" />
+                </svg>
+                <span>Today</span>
+            </a>
+        </div>
+
+        <div class="subnav-actions">
+            <button type="button" @click="openAddModal()"
+                class="btn-gym btn-primary-gym px-4 text-xs sm:text-sm font-semibold gap-1.5">
+                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
+                </svg>
+                <span>Log Weight</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- Header -->
+    <div class="section-theme px-1">
+        <span class="text-xs font-medium uppercase tracking-wider text-[var(--text-muted)]">Body Metrics</span>
+        <h1 class="text-2xl sm:text-3xl font-bold tracking-tight text-[var(--text-primary)] mt-0.5">
+            Weight Trends
+        </h1>
+        <p class="text-xs sm:text-sm text-[var(--text-muted)] mt-0.5">
+            Log your body weight at any time and follow your progress over time.
+        </p>
+    </div>
+
+    <!-- Messages -->
+    {% if messages %}
+    <div class="space-y-2">
+        {% for message in messages %}
+        <div class="p-3.5 rounded-xl text-xs sm:text-sm flex items-center justify-between
+            {% if message.tags == 'success' %}
+                badge-success
+            {% elif message.tags == 'error' %}
+                badge-danger
+            {% else %}
+                badge-neutral
+            {% endif %}">
+            <span>{{ message }}</span>
+        </div>
+        {% endfor %}
+    </div>
+    {% endif %}
+
+    <!-- Time Range Segmented Filter -->
+    <div class="card-theme p-1 grid grid-cols-5 gap-1" role="navigation" aria-label="Time range">
+        {% for tab in range_tabs %}
+        <a href="{% url 'workouts:weight_trends' %}?range={{ tab.key }}"
+            class="min-h-[40px] rounded-xl flex items-center justify-center text-xs font-semibold transition-colors
+                {% if tab.active %}
+                    btn-primary-gym
+                {% else %}
+                    text-[var(--text-secondary)] hover:bg-[var(--bg-surface-elevated)]
+                {% endif %}">
+            {{ tab.label }}
+        </a>
+        {% endfor %}
+    </div>
+
+    <!-- Summary Stats Bar -->
+    <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 tabular-nums">
+        <div class="card-theme p-4 text-center">
+            <span class="text-[10px] font-medium uppercase tracking-wider text-[var(--text-muted)] block">Current</span>
+            <span class="text-xl sm:text-2xl font-bold text-[var(--text-primary)] mt-1 block">{{ current_weight_display }}</span>
+        </div>
+        <div class="card-theme p-4 text-center">
+            <span class="text-[10px] font-medium uppercase tracking-wider text-accent block">Change</span>
+            <span class="text-xl sm:text-2xl font-bold text-accent mt-1 block">{{ change_display }}</span>
+        </div>
+        <div class="card-theme p-4 text-center">
+            <span class="text-[10px] font-medium uppercase tracking-wider text-[var(--text-muted)] block">Low</span>
+            <span class="text-xl sm:text-2xl font-bold text-[var(--text-primary)] mt-1 block">{{ min_weight_display }}</span>
+        </div>
+        <div class="card-theme p-4 text-center">
+            <span class="text-[10px] font-medium uppercase tracking-wider text-[var(--text-muted)] block">High</span>
+            <span class="text-xl sm:text-2xl font-bold text-[var(--text-primary)] mt-1 block">{{ max_weight_display }}</span>
+        </div>
+    </div>
+
+    <!-- Trend Graph Section -->
+    <div class="section-theme space-y-2.5">
+        <div class="flex items-center justify-between px-1">
+            <h2 class="text-base font-bold text-[var(--text-primary)]">Trend Graph</h2>
+            <span class="text-xs text-[var(--text-muted)] tabular-nums">
+                {{ range_entry_count }} entr{% if range_entry_count == 1 %}y{% else %}ies{% endif %}
+            </span>
+        </div>
+
+        {% if chart_data %}
+        <div class="card-theme p-4 sm:p-5 space-y-3">
+            <!-- Selected Point Readout -->
+            <div class="flex items-baseline justify-between gap-2 flex-wrap border-b border-[var(--border-subtle)] pb-3">
+                <div class="flex items-baseline gap-2 tabular-nums">
+                    <span class="text-xl font-bold text-[var(--text-primary)]"
+                        x-text="activePoint ? activePoint.weightDisplay : '{{ current_weight_display }}'">
+                        {{ current_weight_display }}
+                    </span>
+                    <span class="text-xs text-[var(--text-muted)]"
+                        x-text="activePoint ? (activePoint.dateLabel + ' · ' + activePoint.timeLabel) : ''">
+                    </span>
+                </div>
+                <span class="text-xs text-[var(--text-secondary)] truncate max-w-full"
+                    x-show="activePoint && activePoint.notes"
+                    x-text="activePoint ? activePoint.notes : ''"
+                    style="display: none;">
+                </span>
+            </div>
+
+            <!-- Responsive SVG Line & Area Chart -->
+            <div class="w-full overflow-hidden">
+                <svg viewBox="0 0 {{ chart_data.width }} {{ chart_data.height }}"
+                    class="w-full h-auto block select-none"
+                    role="img"
+                    aria-label="Body weight trend graph">
+                    <defs>
+                        <linearGradient id="weight-area-gradient" x1="0" y1="0" x2="0" y2="1">
+                            <stop offset="0%" stop-color="var(--accent-primary)" stop-opacity="0.22" />
+                            <stop offset="100%" stop-color="var(--accent-primary)" stop-opacity="0.0" />
+                        </linearGradient>
+                    </defs>
+
+                    <!-- Horizontal Gridlines & Y-Axis Labels -->
+                    {% for tick in chart_data.y_ticks %}
+                    <line x1="{{ chart_data.pad_left }}" y1="{{ tick.y }}"
+                        x2="{{ chart_data.pad_right }}" y2="{{ tick.y }}"
+                        stroke="var(--border-subtle)"
+                        stroke-width="1"
+                        stroke-dasharray="3 3" />
+                    <text x="{{ chart_data.pad_left|add:'-8' }}" y="{{ tick.y }}"
+                        text-anchor="end"
+                        dominant-baseline="middle"
+                        fill="var(--text-muted)"
+                        font-size="11"
+                        class="tabular-nums">{{ tick.label }}</text>
+                    {% endfor %}
+
+                    <!-- Area Fill -->
+                    {% if chart_data.area_path %}
+                    <path d="{{ chart_data.area_path }}" fill="url(#weight-area-gradient)" />
+                    {% endif %}
+
+                    <!-- Trend Line -->
+                    {% if not chart_data.single_point %}
+                    <polyline points="{{ chart_data.polyline_points }}"
+                        fill="none"
+                        stroke="var(--accent-primary)"
+                        stroke-width="2.5"
+                        stroke-linecap="round"
+                        stroke-linejoin="round" />
+                    {% endif %}
+
+                    <!-- Interactive Data Points -->
+                    {% for pt in chart_data.points %}
+                    <g class="cursor-pointer"
+                        @click="selectedPoint = {{ pt.index }}"
+                        @mouseenter="selectedPoint = {{ pt.index }}"
+                        tabindex="0"
+                        role="button"
+                        aria-label="{{ pt.weight_display }} on {{ pt.date_label }} at {{ pt.time_label }}"
+                        @keydown.enter.prevent="selectedPoint = {{ pt.index }}"
+                        @keydown.space.prevent="selectedPoint = {{ pt.index }}">
+                        <!-- Generous invisible touch target -->
+                        <circle cx="{{ pt.x }}" cy="{{ pt.y }}" r="16" fill="transparent" />
+                        <!-- Active highlight ring -->
+                        <circle cx="{{ pt.x }}" cy="{{ pt.y }}" r="7"
+                            fill="var(--accent-primary)"
+                            fill-opacity="0.2"
+                            x-show="selectedPoint === {{ pt.index }}"
+                            style="display: none;" />
+                        <!-- Visible dot -->
+                        <circle cx="{{ pt.x }}" cy="{{ pt.y }}"
+                            :r="selectedPoint === {{ pt.index }} ? 4.5 : 3.5"
+                            fill="var(--accent-primary)"
+                            stroke="var(--bg-surface)"
+                            stroke-width="2" />
+                    </g>
+                    {% endfor %}
+
+                    <!-- X-Axis Date Labels -->
+                    {% for lbl in chart_data.x_labels %}
+                    <text x="{{ lbl.x }}" y="{{ chart_data.bottom_y|add:'18' }}"
+                        text-anchor="{{ lbl.anchor }}"
+                        fill="var(--text-muted)"
+                        font-size="11">{{ lbl.text }}</text>
+                    {% endfor %}
+                </svg>
+            </div>
+
+            {% if chart_data.single_point %}
+            <p class="text-xs text-center text-[var(--text-muted)] pt-1">
+                Log one more entry to draw your trend line.
+            </p>
+            {% endif %}
+        </div>
+        {% else %}
+        <div class="card-theme p-8 text-center space-y-3">
+            {% if total_entry_count > 0 %}
+            <h3 class="text-base font-bold text-[var(--text-primary)]">No entries in this time range</h3>
+            <p class="text-xs text-[var(--text-muted)] max-w-sm mx-auto">
+                Switch to a wider range or log a new weight measurement.
+            </p>
+            <div class="pt-1 flex items-center justify-center gap-2">
+                <a href="{% url 'workouts:weight_trends' %}?range=all" class="btn-gym btn-secondary-gym px-4 text-xs font-medium">
+                    Show All Entries
+                </a>
+                <button type="button" @click="openAddModal()" class="btn-gym btn-primary-gym px-4 text-xs font-semibold">
+                    + Log Weight
+                </button>
+            </div>
+            {% else %}
+            <h3 class="text-base font-bold text-[var(--text-primary)]">No weight entries yet</h3>
+            <p class="text-xs text-[var(--text-muted)] max-w-sm mx-auto">
+                Log your current weight—or add past measurements with custom timestamps—to see your trend graph here.
+            </p>
+            <div class="pt-1">
+                <button type="button" @click="openAddModal()" class="btn-gym btn-primary-gym px-5 text-xs font-semibold">
+                    + Log First Weight
+                </button>
+            </div>
+            {% endif %}
+        </div>
+        {% endif %}
+    </div>
+
+    <!-- Weight History List -->
+    {% if history_rows %}
+    <div class="section-theme space-y-2.5">
+        <div class="flex items-center justify-between px-1">
+            <h2 class="text-base font-bold text-[var(--text-primary)]">Recorded Entries</h2>
+            <span class="text-xs text-[var(--text-muted)]">Newest first</span>
+        </div>
+
+        <div class="card-theme divide-y divide-[var(--border-subtle)] overflow-hidden">
+            {% for row in history_rows %}
+            <div class="p-3.5 sm:p-4 flex items-center justify-between gap-3">
+                <div class="space-y-0.5 min-w-0">
+                    <div class="flex items-center gap-2 flex-wrap tabular-nums">
+                        <span class="text-base font-bold text-[var(--text-primary)]">
+                            {{ row.weight_display }}
+                        </span>
+                        {% if row.delta_display %}
+                        <span class="text-[11px] font-medium px-1.5 py-0.5 rounded badge-neutral">
+                            {{ row.delta_display }}
+                        </span>
+                        {% endif %}
+                    </div>
+                    <p class="text-xs text-[var(--text-muted)]">
+                        {{ row.date_display }} &bull; {{ row.time_display }}
+                    </p>
+                    {% if row.entry.notes %}
+                    <p class="text-xs text-[var(--text-secondary)] pt-0.5">
+                        {{ row.entry.notes }}
+                    </p>
+                    {% endif %}
+                </div>
+
+                <div class="flex items-center gap-1.5 shrink-0">
+                    <button type="button"
+                        @click="openEditModal('{% url 'workouts:weight_edit' row.entry.id %}', '{{ row.weight_value }}', '{{ row.recorded_input }}', '{{ row.entry.notes|escapejs }}')"
+                        class="btn-gym btn-secondary-gym px-3 text-xs font-medium"
+                        aria-label="Edit weight entry">
+                        Edit
+                    </button>
+                    <form method="post" action="{% url 'workouts:weight_delete' row.entry.id %}"
+                        class="inline m-0"
+                        onsubmit="return confirm('Delete this weight entry ({{ row.weight_display }})?');">
+                        {% csrf_token %}
+                        <button type="submit"
+                            class="btn-gym px-2.5 text-xs font-medium text-[var(--text-muted)] hover:text-[var(--status-danger)]"
+                            aria-label="Delete weight entry">
+                            <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                    d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                            </svg>
+                        </button>
+                    </form>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- Crystallized Glass Modal: Log or Edit Weight -->
+    <dialog id="weight-entry-modal" closedby="any" class="modal-glass">
+        <div class="p-4 sm:p-5 space-y-4">
+            <div class="flex items-start justify-between gap-3">
+                <div class="space-y-0.5">
+                    <h3 class="text-base sm:text-lg font-bold text-[var(--text-primary)]"
+                        x-text="modalMode === 'edit' ? 'Edit Weight Entry' : 'Log Weight'">
+                        Log Weight
+                    </h3>
+                    <p class="text-xs text-[var(--text-muted)]">
+                        Enter your weight and adjust the date or time if needed.
+                    </p>
+                </div>
+                <button type="button"
+                    @click="closeModal()"
+                    class="counter-btn !min-w-[38px] !min-h-[38px] text-[var(--text-muted)] hover:text-[var(--text-primary)] shrink-0"
+                    aria-label="Close modal">
+                    <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+                    </svg>
+                </button>
+            </div>
+
+            <form method="post" :action="formAction" class="space-y-4">
+                {% csrf_token %}
+
+                <div class="card-theme divide-y divide-[var(--border-subtle)] overflow-hidden">
+                    <!-- Weight (kg) Row -->
+                    <div class="flex items-center justify-between gap-3 p-3.5">
+                        <div>
+                            <label for="id_modal_weight_kg" class="block text-xs font-semibold text-[var(--text-primary)]">
+                                Weight (kg) <span class="text-accent">*</span>
+                            </label>
+                            <span class="text-[11px] text-[var(--text-muted)]">Step &plusmn;0.1 kg</span>
+                        </div>
+                        <div class="flex items-center gap-1.5 shrink-0">
+                            <button type="button"
+                                @click="stepWeight(-0.1)"
+                                class="counter-btn" aria-label="Decrease weight">-</button>
+                            <input id="id_modal_weight_kg" type="text" name="weight_kg"
+                                x-model="weightValue" inputmode="decimal" autocomplete="off" required
+                                class="input-gym !w-24 text-center font-semibold text-base !h-11 !py-1 !px-2">
+                            <button type="button"
+                                @click="stepWeight(0.1)"
+                                class="counter-btn" aria-label="Increase weight">+</button>
+                        </div>
+                    </div>
+
+                    <!-- Date & Time Row -->
+                    <div class="p-3.5 space-y-1.5">
+                        <div class="flex items-center justify-between gap-2">
+                            <label for="id_modal_recorded_at" class="block text-xs font-semibold text-[var(--text-primary)]">
+                                Date &amp; Time <span class="text-accent">*</span>
+                            </label>
+                            <button type="button" @click="recordedAt = formatLocalNow()"
+                                class="text-[11px] font-semibold text-accent hover:underline">
+                                Set to Now
+                            </button>
+                        </div>
+                        <input id="id_modal_recorded_at" type="datetime-local" name="recorded_at"
+                            x-model="recordedAt" required class="input-gym">
+                    </div>
+
+                    <!-- Optional Note Row -->
+                    <div class="p-3.5 space-y-1.5">
+                        <label for="id_modal_weight_notes" class="block text-xs font-semibold text-[var(--text-secondary)]">
+                            Note (optional)
+                        </label>
+                        <input id="id_modal_weight_notes" type="text" name="notes" x-model="notes"
+                            maxlength="200" placeholder="e.g., Morning, before breakfast"
+                            class="input-gym">
+                    </div>
+                </div>
+
+                <div class="flex items-center justify-end gap-2 pt-1">
+                    <button type="button" @click="closeModal()"
+                        class="btn-gym btn-secondary-gym px-4 text-xs sm:text-sm font-medium">
+                        Cancel
+                    </button>
+                    <button type="submit"
+                        class="btn-gym btn-primary-gym flex-1 sm:flex-none px-5 text-xs sm:text-sm font-semibold"
+                        x-text="modalMode === 'edit' ? 'Save Changes' : 'Save Weight'">
+                        Save Weight
+                    </button>
+                </div>
+            </form>
+        </div>
+    </dialog>
+
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+    (function () {
+        var dialog = document.getElementById('weight-entry-modal');
+        if (!dialog) return;
+        // Fallback light-dismiss for browsers without native closedby="any" support
+        dialog.addEventListener('click', function (event) {
+            if (event.target === dialog) {
+                var rect = dialog.getBoundingClientRect();
+                var clickedOutside = (
+                    event.clientX < rect.left ||
+                    event.clientX > rect.right ||
+                    event.clientY < rect.top ||
+                    event.clientY > rect.bottom
+                );
+                if (clickedOutside) {
+                    dialog.close();
+                }
+            }
+        });
+    })();
+</script>
+{% endblock %}

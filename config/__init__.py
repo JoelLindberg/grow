@@ -1,5 +1,7 @@
 import sys
 
+__version__ = "0.1-alpha"
+
 # Register PyMySQL as MySQLdb if the compiled C-extension (mysqlclient) is not installed.
 # This allows connecting to MariaDB 11.4 without requiring C build tools on macOS or restricted hosts.
 try:
@@ -22,6 +24,7 @@ if sys.version_info >= (3, 14):
 
     def _basecontext_copy(self):
         duplicate = self.__class__.__new__(self.__class__)
+        duplicate.__dict__ = self.__dict__.copy()
         duplicate.dicts = self.dicts[:]
         return duplicate
 

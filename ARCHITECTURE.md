@@ -120,6 +120,7 @@ erDiagram
     User ||--o{ Workout : owns
     User ||--o{ WorkoutSchedule : schedules
     User ||--o{ WorkoutLog : logs
+    User ||--o{ WeightEntry : logs
     User ||--o{ MealPlan : creates
     User ||--o{ UserInvitation : invites
 
@@ -150,8 +151,11 @@ erDiagram
 
     Exercise {
         int id PK
-        string name
+        string slug UK
+        string name UK
         string muscle_group
+        json secondary_muscle_groups
+        bool is_core
         string description
     }
 
@@ -160,6 +164,7 @@ erDiagram
         int user_id FK
         string name
         string description
+        json scheduled_days
     }
 
     WorkoutExercise {
@@ -169,8 +174,6 @@ erDiagram
         int target_sets
         int target_reps
         decimal target_weight_kg
-        int rest_seconds
-        json scheduled_days
         int order
     }
 
@@ -196,19 +199,22 @@ erDiagram
         json exercise_data
         datetime completed_at
     }
-        boolean well_rested
+
+    WeightEntry {
+        int id PK
+        int user_id FK
+        decimal weight_kg
+        datetime recorded_at
         string notes
     }
-
-    LoggedSet {
-        int id PK
-        int logged_exercise_id FK
-        int set_number
-        int reps_completed
-        float weight_kg
-        boolean completed
-    }
 ```
+
+### Core Exercise Catalog (`core_exercises.json`)
+- **Source of truth**: Repo-managed exercises live in `workouts/data/core_exercises.json`.
+- **Safe renames (`slug`)**: Sync matches on `slug` first, so updating an exercise's `name` or `description` updates the existing row in place without breaking workout references.
+- **Custom vs. core (`is_core`)**: Synced entries are marked `is_core=True`; user-created exercises (`is_core=False`) are left untouched.
+- **Categories**: `muscle_group` is the primary group (used for volume summaries); `secondary_muscle_groups` lists extra groups for compound lifts and search filtering.
+- **How to sync**: Run `python manage.py sync_exercises` or click **Sync Core Exercises** in Django Admin (`/admin/workouts/exercise/`).
 
 
 # User Onboarding & Invite-Only Architecture

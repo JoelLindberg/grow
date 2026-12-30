@@ -1,58 +1,122 @@
 # UX workflows
-    
-## Workout
-Intended usage workflow for performing a workout:
+
+
+
+## Dashboard
 
 1. Login
-2. You will see a dashboard with widgets for workouts, meals, and progress
-3. Pressing a widget will take you to the corresponding view
-4. The workout view shows the workouts scheduled for today
-5. You will have the options:
-    * Start workout
-    * Postpone workout for the next day
-    * Mark as skipped
-6. Starting the workout will show you a list of the exercises in the workout.
-7. Next to each exercise in the list there will pre-filled counters for sets and reps to complete. There will also be + and - buttons next to the counters to increment/decrement reps and sets. 
-8. A checkbox to marke each exercise as completed. When checked, the exercise will be marked as completed.
-9. When the user has completed all exercises, the workout will be marked as completed.
-10. The user can then click a button to save the workout and it will be added to the workout history.
+2. If no `Workouts` exist yet, a getting-started info banner appears at the very top explaining that you need to create a Workout and schedule it to start tracking, with a **+ Add Workout** button.
+3. You will see a dashboard with widgets (ordered for quick workout access):
+    - **Weekly Schedule** (top widget — first thing seen after login)
+      - Today's scheduled workout(s):
+        - A "Start Workout" button is displayed next to each scheduled workout
+        - Quick actions to "Postpone" or "Skip" today's workout
+        - If there are no workouts scheduled for today, displays "No workouts scheduled for today"
+        - If all `Workouts` have been marked as completed for the given day, displays "All workouts completed for today"
+      - Compact weekly overview underneath:
+        - Shows the days that have scheduled `Workouts` and the `Workouts` count per day
+      - **Edit Schedule** link/button
+        - Takes you to the **Weekly Schedule** view where you can add, remove, and clear all workouts directly on each day card
+    - **Workouts**
+      - Lists saved workouts directly on the dashboard with:
+        - Name, Target muscle groups, total Sets
+        - Edit button (pen icon) opening the **Edit Workout** view
+        - Delete button (bin icon) to delete the workout directly from the dashboard
+      - A **+ Add Workout** button below the list triggers the Create Workout flow
+      - When no workouts exist, displays: *"No Workouts created yet. Click here to add a workout or click the '+ Add Workout' button below."*
+    - **Workout History**
+      - How many workouts have been completed and what the completion rate is (percentage)
+    - **Weight**
+      - Displays the latest logged body weight, change since the previous entry, and a compact trend sparkline
+      - **+ Log Weight** opens a modal to record weight at any custom date/time
+      - **Weight Graph** / **View Graph** opens the full Weight Trends graph page
+    - **Meals**
+      - Today's Meals (placeholder for now)
+3. You can also navigate between **Today**, **Schedule**, **History**, and **Weight** using the navigation menu.
 
-## Workout editor
 
-Intended usage workflow for editing a workout:
+## Today's Workout
+Intended usage workflow for performing a Workout:
+
 1. Login
-2. Navigate to the **Workouts** view
-3. Click on create `Workout` or Select an existing `Workout` (if any) to edit
-4. Edit the `Workout`
+2. You will see the Dashboard with the **Weekly Schedule** widget at the top
+3. The top section of **Weekly Schedule** shows the `Workouts` scheduled for today
+    - Scheduled `Workouts` that have been marked as completed are hidden
+4. Click **Start Workout** to enter the active **Workout Perform** view immediately (no extra "Start Workout" button inside the session)
+5. Next to each exercise in the list there are pre-filled counters:
+    - Sets display `0 / TOTAL SETS` set in the `Workout` for the given exercise (`+` / `-` buttons).
+    - Reps display the reps for the current set (`+` / `-` buttons).
+    - Weights display the weight for the current set (`+` / `-` buttons).
+    - A checkbox marks each exercise as completed.
+    - All adjustments and completion states are persisted to `localStorage` so progress is not lost if the app or page closes.
+6. The bottom action bar provides three session actions:
+    - **Skip** (red): marks today's workout as skipped.
+    - **Postpone** (default): moves today's workout to tomorrow.
+    - **Done** (green): ends the active workout session without saving to the database yet, and navigates to the **Result Tracking — Save Workout Session** page.
+7. On the **Save Workout Session** page, review your recorded sets/reps/weights, set or adjust the **Date & Time**, answer the energy/recovery and goals questions, add optional notes, and click the green **Save Workout** button to record the session permanently in workout history.
+
+
+## Edit Workout (Create, Edit & Schedule a Workout)
+
+There is no separate **Edit Workouts** overview page—workouts are managed directly from the dashboard's **Workouts** widget:
+
+1. Login
+2. On the Dashboard **Workouts** widget, click **+ Add Workout** to create a new `Workout`, or click the **Edit (pen icon)** next to an existing `Workout` to open **Edit Workout**
+3. Edit the `Workout`:
     * Add exercises
-        * Select an exercise from the exercise database
-        * Set the number of sets
-        * Set the number of reps per set
-        * Set the rest time between sets (optional) default 60 seconds
-        * Set the weight (optional) if not set, then the exercise is bodyweight
-        * Click on add exercise
-        * Select days of the week for the exercise to be scheduled on (this will update the calendar view). It should be a multi select. It should allow multiple exercises on a single day so that morning and evening splits are possible. A user could for example select Monday for "Bench Press" and also Monday for "Squat" resulting in two exercises on Monday.
+        1. Click the **+ Add Exercise** button
+        2. A crystallized glass modal opens with a **searchable exercise dropdown** (type free text to filter by exercise name or muscle group, e.g., `"squat"` or `"legs"`)
+          * Select a matching exercise from the filtered list
+          * Set the number of sets
+          * Set the number of reps per set
+          * Set the weight (optional; blank or `0` is bodyweight)
+          * Click **+ Add Exercise**
+            - Closes the modal and automatically saves the `Workout`
+          * Newly added exercises appear at the top of the exercise list
     * Remove exercises
-        * Click on remove exercise
+        * Click remove exercise (bin icon)
     * Edit exercises
-        * Click on edit exercise
-        * Change the number of sets
-        * Change the number of reps per set
-        * Change the rest time between sets
-        * Change the weight
-        * Change the days of the week for the exercise to be scheduled on (this will update the calendar view). Exactly the same ui as when adding an exercise.
-        * Click on save exercise
-5. Save the `Workout`
+        * Click edit exercise (pen icon)
+        * Change sets, reps, or weight and click **Save Exercise**
+    * Schedule Days (top of **Edit Workout**)
+        * Toggle any Mon–Sun buttons to schedule the workout on those days of the week
+        * Changes **auto-save immediately on click** via HTMX (no separate Save button needed)
+4. When done editing, click **Done** (right side of the bottom/top action bar) or the `< Today` breadcrumb to return to the Dashboard.
 
-## Workout Schedule
+
+## Weekly Schedule
 
 1. Login
-2. Click on the Schedule link in the navbar
-3. You will see a calendar view of your workouts for the week. The title of the workout should be visible in the calendar view for each day. In finer text also display the exercises that make up the `Workout`. Also show the number of sets, reps and weight for each exercise.
-4. You can click on one of the days to edit the schedule for that day.
-5. You should be presented with a drop down which allows you to select to filter on: the latest added exercises, the oldest exercises, the least scheduled exercises (because either it's an exercises that you need to implement more often or it should be removed) and the most scheduled exercises (to be able to find your favorites).
-6. You will then be able to select one or more of the exercises and click add, which will add them to the current schedule for the selected day.
+2. Navigate to **Weekly Schedule** via the **Edit Schedule** link/button on the Dashboard or the navigation menu.
+3. You will see a vertical mobile-first overview of your `Workouts` for the week (with a Monday/Sunday week-start toggle):
+    - Each day card shows the scheduled `Workout` titles, exercise/rep totals, and category counts (e.g., Legs, Arms, Chest) with total reps per category.
+    - Each scheduled workout has a **trash can** remove button next to it to remove it from that day immediately in place (no separate **Edit Day** page).
+    - Every day card (both empty and populated days) includes a bottom **+ Add Workout** bar to select and add a workout directly on that day.
+    - Adding and removing workouts updates the schedule immediately in place via HTMX.
+4. Bottom/top action bar:
+    - **Clear All Workouts** (left, styled red as a warning) removes all scheduled workouts across the week after confirmation.
+    - **Done** (right) returns one step back to the Dashboard.
 
+
+## Weight Tracking
+
+1. Login
+2. Use the **Weight** widget on the Dashboard to see your latest weight, change from the previous entry, and a mini trend sparkline.
+3. Click **+ Log Weight** (on either the Dashboard widget or the **Weight Trends** page) to enter a weight in `kg`, adjust the date and time (`datetime-local`), and add an optional note.
+4. Open **Weight Graph** / **Weight** in the navigation menu to view the **Weight Trends** graph page:
+    - Filter the trend graph by time range (`7D`, `30D`, `90D`, `1Y`, `All`).
+    - View summary metrics (Current, Change, Low, High).
+    - Tap or hover over graph points to inspect exact values, timestamps, and notes.
+    - Edit or delete recorded entries from the history list below the graph.
+
+
+## Profile Settings (US & European Formats)
+
+1. Open **Profile** / **Profile Settings** (`/accounts/profile/`) from the navigation menu.
+2. Configure regional preferences (defaults are European):
+    - **Start of the Week**: `Monday – Sunday` (European default) or `Sunday – Saturday` (US).
+    - **Decimal Separator**: Comma `,` (European default, e.g. `75,5 kg`) or dot `.` (US/International, e.g. `75.5 kg`) for displaying weights across the app.
+3. Both `,` and `.` are always accepted when entering body weight or exercise weights regardless of the selected display preference.
 
 
 ## User Invitation & Onboarding (Invite-Only)

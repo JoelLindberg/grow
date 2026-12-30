@@ -56,17 +56,23 @@ See [ARCHITECTURE.md](ARCHITECTURE.md) for detailed technical design and [docs/P
     python manage.py migrate
     ```
 
-6. **Create a superuser** (for Django Admin access):
+6. **Seed (sync) the DB with base exercises**:
+    ```bash
+    python manage.py sync_exercises
+    ```
+    *Note: This can also be done via admin/ but you would first need to create and login with the superuser first (next step required).*
+
+7. **Create a superuser** (for Django Admin access):
     ```bash
     python manage.py createsuperuser
     ```
 
-7. **Start the development server**:
+8. **Start the development server**:
     ```bash
     python manage.py runserver
     ```
 
-8. Open [http://127.0.0.1:8000](http://127.0.0.1:8000) in your browser. The admin panel is at [http://127.0.0.1:8000/admin/](http://127.0.0.1:8000/admin/).
+9. Open [http://127.0.0.1:8000](http://127.0.0.1:8000) in your browser. The admin panel is at [http://127.0.0.1:8000/admin/](http://127.0.0.1:8000/admin/).
 
 
 **Optional - Run tests**

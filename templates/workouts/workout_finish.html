@@ -1,0 +1,270 @@
+{% extends "base.html" %}
+
+{% block title %}Save Workout Session — GROW{% endblock %}
+
+{% block content %}
+{{ today_exercises|json_script:"finish-exercises-data" }}
+
+<div class="space-y-6" x-data="{
+    storageKey: 'grow_workout_progress_{{ request.user.id }}_{{ today_date|date:'Y-m-d' }}_{% if primary_workout %}{{ primary_workout.id }}{% else %}daily{% endif %}',
+    exercises: [],
+    wellRested: '1',
+    notes: '',
+    completedAt: '{{ now_local_input }}',
+    formatLocalNow() {
+        var now = new Date();
+        var pad = function (n) { return String(n).padStart(2, '0'); };
+        return now.getFullYear() + '-' + pad(now.getMonth() + 1) + '-' + pad(now.getDate()) + 'T' + pad(now.getHours()) + ':' + pad(now.getMinutes());
+    },
+    init() {
+        this.completedAt = this.formatLocalNow();
+        const defaultExercises = JSON.parse(document.getElementById('finish-exercises-data')?.textContent || '[]').map(ex => ({
+            ...ex,
+            completed_sets: typeof ex.completed_sets === 'number' ? ex.completed_sets : 0,
+            target_sets: typeof ex.target_sets === 'number' ? ex.target_sets : ex.sets
+        }));
+        try {
+            const raw = localStorage.getItem(this.storageKey);
+            if (raw) {
+                const cached = JSON.parse(raw);
+                if (cached.wellRested !== undefined) {
+                    this.wellRested = String(cached.wellRested);
+                }
+                if (typeof cached.notes === 'string') {
+                    this.notes = cached.notes;
+                }
+                if (Array.isArray(cached.exercises)) {
+                    const cachedMap = {};
+                    cached.exercises.forEach(item => {
+                        cachedMap[item.id] = item;
+                    });
+                    this.exercises = defaultExercises.map(ex => {
+                        const saved = cachedMap[ex.id];
+                        if (!saved) return ex;
+                        return {
+                            ...ex,
+                            completed_sets: typeof saved.completed_sets === 'number' ? saved.completed_sets : 0,
+                            reps: typeof saved.reps === 'number' ? saved.reps : ex.reps,
+                            weight: typeof saved.weight === 'number' ? saved.weight : ex.weight,
+                            completed: Boolean(saved.completed)
+                        };
+                    });
+                    return;
+                }
+            }
+        } catch (e) {}
+        this.exercises = defaultExercises;
+    },
+    saveProgress() {
+        try {
+            localStorage.setItem(this.storageKey, JSON.stringify({
+                workoutStarted: true,
+                wellRested: this.wellRested,
+                notes: this.notes,
+                exercises: this.exercises.map(ex => ({
+                    id: ex.id,
+                    completed_sets: ex.completed_sets,
+                    target_sets: ex.target_sets,
+                    reps: ex.reps,
+                    weight: ex.weight,
+                    completed: ex.completed
+                }))
+            }));
+        } catch (e) {}
+    },
+    clearProgress() {
+        try {
+            localStorage.removeItem(this.storageKey);
+        } catch (e) {}
+    },
+    allCompleted() {
+        return this.exercises.length > 0 && this.exercises.every(e => e.completed);
+    }
+}">
+
+    <!-- Adaptive Sub-Navigation -->
+    <div class="subnav-shell">
+        <div class="subnav-breadcrumbs">
+            <a href="{% url 'workouts:workout_today' %}{% if primary_workout %}?workout={{ primary_workout.id }}{% endif %}"
+                class="inline-flex items-center gap-1.5 min-h-[36px] text-xs font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors">
+                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7" />
+                </svg>
+                <span>Back to Workout</span>
+            </a>
+        </div>
+
+        {% if has_workouts %}
+        <div class="subnav-actions">
+            <a href="{% url 'workouts:workout_today' %}{% if primary_workout %}?workout={{ primary_workout.id }}{% endif %}"
+                class="btn-gym btn-secondary-gym px-4 text-xs sm:text-sm font-semibold">
+                Back
+            </a>
+            <button type="submit" form="finish-workout-form"
+                class="btn-gym btn-success-gym px-5 text-xs sm:text-sm font-semibold gap-1.5">
+                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
+                </svg>
+                <span>Save Workout</span>
+            </button>
+        </div>
+        {% endif %}
+    </div>
+
+    {% if has_workouts %}
+    <!-- Header -->
+    <div class="section-theme space-y-1 px-1">
+        <span class="text-xs font-medium uppercase tracking-wider text-[var(--text-muted)]">Result Tracking</span>
+        <h1 class="text-2xl sm:text-3xl font-bold tracking-tight text-[var(--text-primary)]">
+            Save Workout Session
+        </h1>
+        <p class="text-xs sm:text-sm text-[var(--text-muted)]">
+            Review {% if primary_workout %}<strong>{{ primary_workout.name }}</strong>{% else %}your session{% endif %} and save it permanently to workout history.
+        </p>
+    </div>
+
+    <!-- Exercise Summary Review -->
+    <div class="section-theme space-y-2.5">
+        <div class="flex items-center justify-between px-1">
+            <h2 class="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+                Session Summary
+            </h2>
+            <span class="text-xs font-semibold text-accent tabular-nums"
+                x-text="`${exercises.filter(e => e.completed).length} / ${exercises.length} Completed`"></span>
+        </div>
+
+        <div class="card-theme divide-y divide-[var(--border-subtle)] overflow-hidden">
+            <template x-for="ex in exercises" :key="`summary-${ex.id}`">
+                <div class="px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs">
+                    <div class="flex items-center gap-2 min-w-0">
+                        <span :class="ex.completed ? 'text-[var(--status-success)] font-bold' : 'text-[var(--text-muted)]'"
+                            x-text="ex.completed ? '✓' : '○'"></span>
+                        <span class="font-semibold text-[var(--text-primary)] truncate" x-text="ex.name"></span>
+                    </div>
+                    <span class="text-[11px] font-mono text-[var(--text-muted)] tabular-nums shrink-0">
+                        <span x-text="ex.completed_sets > 0 ? ex.completed_sets : ex.target_sets"></span> &times; <span x-text="ex.reps"></span>
+                        <span x-show="ex.weight > 0">&bull; <span x-text="window.growFormatDecimal(ex.weight)"></span>kg</span>
+                        <span x-show="ex.weight == 0">&bull; BW</span>
+                    </span>
+                </div>
+            </template>
+        </div>
+    </div>
+
+    <!-- Result Tracking & Save Form -->
+    <form id="finish-workout-form" method="post" action="{% url 'workouts:workout_save_session' %}" @submit="clearProgress()" class="space-y-4">
+        {% csrf_token %}
+        <input type="hidden" name="workout_id" value="{% if primary_workout %}{{ primary_workout.id }}{% endif %}">
+        <input type="hidden" name="workout_name" value="{% if primary_workout %}{{ primary_workout.name }}{% else %}Daily Workout{% endif %}">
+
+        <!-- Hidden inputs for exercise snapshot -->
+        <template x-for="ex in exercises" :key="`input-${ex.id}`">
+            <div>
+                <input type="hidden" name="exercise_id" :value="ex.id">
+                <input type="hidden" name="exercise_name" :value="ex.name">
+                <input type="hidden" name="exercise_sets" :value="ex.completed_sets > 0 ? ex.completed_sets : ex.target_sets">
+                <input type="hidden" name="exercise_target_sets" :value="ex.target_sets">
+                <input type="hidden" name="exercise_reps" :value="ex.reps">
+                <input type="hidden" name="exercise_weight" :value="ex.weight">
+                <input type="hidden" name="exercise_completed" :value="ex.id" :disabled="!ex.completed">
+            </div>
+        </template>
+
+        <!-- Single-Layer Inset Panel for Session Outcome -->
+        <div class="card-theme divide-y divide-[var(--border-subtle)] overflow-hidden">
+            <!-- Date & Time -->
+            <div class="p-3.5 sm:p-4 space-y-1.5">
+                <div class="flex items-center justify-between gap-2">
+                    <label for="id_completed_at" class="block text-xs font-semibold text-[var(--text-secondary)]">
+                        Date &amp; Time <span class="text-accent">*</span>
+                    </label>
+                    <button type="button" @click="completedAt = formatLocalNow()"
+                        class="text-[11px] font-semibold text-accent hover:underline">
+                        Set to Now
+                    </button>
+                </div>
+                <input id="id_completed_at" type="datetime-local" name="completed_at"
+                    x-model="completedAt" required class="input-gym">
+            </div>
+
+            <!-- Well Rested or Not -->
+            <div class="p-3.5 sm:p-4 space-y-2">
+                <label class="block text-xs font-semibold text-[var(--text-secondary)]">
+                    Energy &amp; Recovery Status
+                </label>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <label class="cursor-pointer">
+                        <input type="radio" name="well_rested" value="1" x-model="wellRested" @change="saveProgress()" class="sr-only peer" checked>
+                        <div class="p-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-elevated)] flex items-center gap-3 peer-checked:border-[var(--status-success)] peer-checked:bg-[var(--status-success-bg)] transition-colors">
+                            <span class="theme-mood-icon theme-mood-rested text-[var(--status-success)] shrink-0" aria-hidden="true"></span>
+                            <div>
+                                <span class="text-xs font-semibold text-[var(--text-primary)] block">Well Rested</span>
+                                <span class="text-[11px] text-[var(--text-muted)]">Felt energetic and ready for training.</span>
+                            </div>
+                        </div>
+                    </label>
+
+                    <label class="cursor-pointer">
+                        <input type="radio" name="well_rested" value="0" x-model="wellRested" @change="saveProgress()" class="sr-only peer">
+                        <div class="p-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-elevated)] flex items-center gap-3 peer-checked:border-[var(--status-warning)] peer-checked:bg-[var(--status-warning-bg)] transition-colors">
+                            <span class="theme-mood-icon theme-mood-recovery text-[var(--status-warning)] shrink-0" aria-hidden="true"></span>
+                            <div>
+                                <span class="text-xs font-semibold text-[var(--text-primary)] block">Needs More Rest / Fatigued</span>
+                                <span class="text-[11px] text-[var(--text-muted)]">Helps guide scheduling recovery days.</span>
+                            </div>
+                        </div>
+                    </label>
+                </div>
+            </div>
+
+            <!-- All Goals Completed Checkbox -->
+            <div class="p-3.5 sm:p-4 flex items-center justify-between gap-3">
+                <div class="flex items-center gap-2.5">
+                    <input type="checkbox" name="all_goals_completed" id="id_goals_completed"
+                        :checked="allCompleted()"
+                        class="w-5 h-5 rounded cursor-pointer accent-[var(--accent-primary)]">
+                    <label for="id_goals_completed" class="text-xs font-semibold text-[var(--text-primary)] cursor-pointer">
+                        All workout goals completed as prescribed
+                    </label>
+                </div>
+                <span class="text-[11px] text-[var(--text-muted)] tabular-nums shrink-0" x-text="`${exercises.filter(e => e.completed).length} of ${exercises.length} checked`"></span>
+            </div>
+
+            <!-- Notes / Reflections -->
+            <div class="p-3.5 sm:p-4 space-y-1.5">
+                <label for="id_workout_notes" class="block text-xs font-semibold text-[var(--text-secondary)]">
+                    Workout Notes &amp; Reflections (Optional)
+                </label>
+                <textarea name="notes" id="id_workout_notes" rows="3"
+                    x-model="notes"
+                    @input="saveProgress()"
+                    class="input-gym resize-none"
+                    placeholder="Log any personal records, mood, intensity adjustments, or how your sets felt..."></textarea>
+            </div>
+        </div>
+
+        <!-- Final Save Workout Button (Green) -->
+        <button type="submit"
+            class="btn-gym btn-success-gym w-full text-sm font-semibold gap-2">
+            <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
+            </svg>
+            <span>Save Workout</span>
+        </button>
+    </form>
+    {% else %}
+    <div class="card-theme p-8 text-center space-y-4">
+        <h2 class="text-base font-bold text-[var(--text-primary)]">No active workout to save</h2>
+        <p class="text-xs text-[var(--text-muted)]">
+            Return to your dashboard to start a scheduled workout.
+        </p>
+        <div class="pt-1">
+            <a href="{% url 'dashboard' %}" class="btn-gym btn-primary-gym px-5 text-xs font-semibold">
+                Back to Dashboard
+            </a>
+        </div>
+    </div>
+    {% endif %}
+
+</div>
+{% endblock %}

@@ -1,92 +1,118 @@
 {% extends "base.html" %}
 
-{% block title %}Editor: {{ workout.name }} — GROW{% endblock %}
+{% block title %}Edit Workout: {{ workout.name }} — GROW{% endblock %}
 
 {% block content %}
-<div class="space-y-6">
+<div class="space-y-5" x-data="{
+    openAddModal() {
+        const dialog = document.getElementById('add-exercise-modal');
+        if (dialog && typeof dialog.showModal === 'function') {
+            dialog.showModal();
+        }
+    },
+    closeAddModal() {
+        const dialog = document.getElementById('add-exercise-modal');
+        if (dialog && dialog.open) {
+            dialog.close();
+        }
+    }
+}">
 
-    <!-- Top Navigation & Workout Header -->
-    <div class="space-y-4">
-        <div class="flex items-center justify-between gap-3">
-            <a href="{% url 'workouts:workout_list' %}"
-                class="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-colors">
+    <!-- Adaptive Sub-Navigation:
+         - Mobile: Sticky Top Breadcrumbs + Floating Bottom Thumb-Zone Action Bar (Crystallized Glass)
+         - Desktop: Unified Sticky Top Crystallized Glass Bar -->
+    <div class="subnav-shell">
+        <div class="subnav-breadcrumbs">
+            <a href="{% url 'dashboard' %}"
+                class="inline-flex items-center gap-1.5 min-h-[36px] text-xs font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors">
                 <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7" />
                 </svg>
-                <span>Workouts</span>
+                <span>Today</span>
             </a>
-
-            <div class="flex items-center gap-2">
-                <span id="save-status"></span>
-                <a href="{% url 'workouts:workout_list' %}"
-                    class="btn-gym h-10 px-4 text-xs font-bold rounded-lg btn-secondary-gym">
-                    Done Editing
-                </a>
-            </div>
+            <span id="save-status" class="text-xs font-semibold text-[var(--status-success)]"></span>
         </div>
 
-        <!-- Workout Metadata Card (Editable) -->
-        <div class="card-theme p-5 sm:p-6 space-y-4" x-data="{ editingMeta: false }">
-            <div x-show="!editingMeta" class="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
-                <div class="space-y-1">
-                    <div class="flex items-center gap-2">
-                        <span class="w-2.5 h-2.5 rounded-full bg-orange-500 animate-pulse"></span>
-                        <span class="text-xs font-bold uppercase tracking-wider text-orange-400">Workout Editor</span>
-                    </div>
-                    <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight text-[var(--text-primary)]">
-                        {{ workout.name }}
-                    </h1>
-                    {% if workout.description %}
-                    <p class="text-xs sm:text-sm text-[var(--text-muted)] leading-relaxed">
-                        {{ workout.description }}
-                    </p>
-                    {% endif %}
-                </div>
+        <div class="subnav-actions">
+            <button type="button"
+                @click="openAddModal()"
+                class="btn-gym btn-primary-gym px-4 text-xs sm:text-sm font-semibold gap-1.5">
+                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
+                </svg>
+                <span>Add Exercise</span>
+            </button>
 
-                <button type="button" @click="editingMeta = true"
-                    class="btn-gym h-10 px-3 text-xs font-semibold rounded-lg bg-[var(--bg-surface-elevated)] border border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] shrink-0 self-start">
-                    Edit Workout Details
+            <a href="{% url 'dashboard' %}"
+                class="btn-gym btn-secondary-gym px-4 text-xs sm:text-sm font-semibold">
+                Done
+            </a>
+        </div>
+    </div>
+
+    <!-- Workout Metadata Section (Flat on canvas; panel only when editing) -->
+    <div class="section-theme space-y-3" x-data="{ editingMeta: false }">
+        <div x-show="!editingMeta" class="flex items-start justify-between gap-3 px-1">
+            <div class="space-y-1">
+                <div class="flex items-center gap-2 flex-wrap">
+                    <span class="text-xs font-medium uppercase tracking-wider text-[var(--text-muted)]">Edit Workout</span>
+                    <span id="workout-scheduled-days-{{ workout.id }}" class="px-2 py-0.5 rounded-md text-[11px] font-medium badge-accent">
+                        {{ workout.scheduled_days_display }}
+                    </span>
+                </div>
+                <h1 class="text-2xl sm:text-3xl font-bold tracking-tight text-[var(--text-primary)]">
+                    {{ workout.name }}
+                </h1>
+                {% if workout.description %}
+                <p class="text-xs sm:text-sm text-[var(--text-muted)] leading-relaxed">
+                    {{ workout.description }}
+                </p>
+                {% endif %}
+            </div>
+
+            <button type="button" @click="editingMeta = true"
+                class="btn-gym btn-secondary-gym px-3 text-xs font-medium shrink-0 self-start">
+                Edit Details
+            </button>
+        </div>
+
+        <!-- Edit Metadata Form (Single-layer inset panel) -->
+        <form x-show="editingMeta" style="display: none;" method="post" action="{% url 'workouts:workout_edit' workout.id %}"
+            class="card-theme p-3.5 sm:p-5 space-y-4">
+            {% csrf_token %}
+            <div class="space-y-1.5">
+                <label class="block text-xs font-semibold text-[var(--text-secondary)]">Workout Title</label>
+                {{ workout_form.name }}
+            </div>
+            <div class="space-y-1.5">
+                <label class="block text-xs font-semibold text-[var(--text-secondary)]">Description / Notes</label>
+                {{ workout_form.description }}
+            </div>
+            {% for day_val in workout.scheduled_day_indices %}
+            <input type="hidden" name="days" value="{{ day_val }}">
+            {% endfor %}
+            <div class="flex items-center justify-end gap-2">
+                <button type="button" @click="editingMeta = false" class="btn-gym btn-secondary-gym px-3 text-xs font-medium">
+                    Cancel
+                </button>
+                <button type="submit" class="btn-gym btn-primary-gym px-4 text-xs font-semibold">
+                    Save Info
                 </button>
             </div>
-
-            <!-- Edit Metadata Form -->
-            <form x-show="editingMeta" style="display: none;" method="post" action="{% url 'workouts:workout_edit' workout.id %}"
-                hx-post="{% url 'workouts:workout_edit' workout.id %}"
-                hx-target="#save-status"
-                @submit="editingMeta = false"
-                class="space-y-4 pt-2">
-                {% csrf_token %}
-                <div class="space-y-1.5">
-                    <label class="block text-xs font-bold uppercase tracking-wider text-[var(--text-secondary)]">Workout Title</label>
-                    {{ workout_form.name }}
-                </div>
-                <div class="space-y-1.5">
-                    <label class="block text-xs font-bold uppercase tracking-wider text-[var(--text-secondary)]">Description / Notes</label>
-                    {{ workout_form.description }}
-                </div>
-                <div class="flex items-center justify-end gap-2">
-                    <button type="button" @click="editingMeta = false" class="btn-gym h-10 px-3 text-xs font-semibold text-[var(--text-muted)]">
-                        Cancel
-                    </button>
-                    <button type="submit" class="btn-gym btn-primary-gym h-10 px-4 text-xs font-bold shadow-md">
-                        Save Workout Info
-                    </button>
-                </div>
-            </form>
-        </div>
+        </form>
     </div>
 
     <!-- Messages Container -->
     {% if messages %}
     <div class="space-y-2">
         {% for message in messages %}
-        <div class="p-3.5 rounded-xl text-xs sm:text-sm flex items-center justify-between border
+        <div class="p-3.5 rounded-xl text-xs sm:text-sm flex items-center justify-between
             {% if message.tags == 'success' %}
-                bg-emerald-950/40 border-emerald-500/40 text-emerald-200
+                badge-success
             {% elif message.tags == 'error' %}
-                bg-red-950/40 border-red-500/40 text-red-200
+                badge-danger
             {% else %}
-                bg-[var(--bg-surface-elevated)] border-[var(--border-subtle)] text-[var(--text-primary)]
+                badge-neutral
             {% endif %}">
             <span>{{ message }}</span>
         </div>
@@ -94,180 +120,403 @@
     </div>
     {% endif %}
 
-    <!-- Main Workspace Grid (Exercises List + Add Exercise Builder) -->
-    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
-
-        <!-- Column: Exercise List (Lg: 7 cols) -->
-        <div class="lg:col-span-7 space-y-4">
-            <div class="flex items-center justify-between">
-                <h2 class="text-lg font-bold text-[var(--text-primary)] flex items-center gap-2">
-                    <span>Configured Exercises</span>
-                </h2>
-                <a href="{% url 'workouts:schedule' %}" class="text-xs font-semibold text-orange-400 hover:text-orange-300">
-                    View in Calendar &rarr;
-                </a>
+    <!-- Schedule Days (Auto-saves immediately on click) -->
+    <div class="section-theme space-y-2.5">
+        <div class="flex items-center justify-between gap-2 px-1">
+            <div>
+                <h2 class="text-base font-semibold text-[var(--text-primary)]">Schedule Days</h2>
+                <p class="text-xs text-[var(--text-muted)]">Choose which days of the week this workout is scheduled on.</p>
             </div>
-
-            <!-- HTMX Swap Target -->
-            {% include "workouts/partials/exercise_list.html" with workout=workout exercises=exercises day_choices=day_choices %}
+            <span id="workout-save-status-{{ workout.id }}" class="text-xs shrink-0"></span>
         </div>
 
-        <!-- Column: Add Exercise Builder (Lg: 5 cols) -->
-        <div class="lg:col-span-5 space-y-4">
-            <div class="card-theme p-5 sm:p-6 space-y-5 sticky top-20"
-                x-data="{
-                    exerciseId: '',
-                    selectedMuscle: '',
-                    sets: 3,
-                    reps: 10,
-                    weight: null,
-                    rest: 60,
-                    days: [],
-                    setQuickWeight(w) { this.weight = w; },
-                    setQuickRest(r) { this.rest = r; }
-                }">
+        <form method="post" action="{% url 'workouts:workout_edit' workout.id %}"
+            hx-post="{% url 'workouts:workout_edit' workout.id %}"
+            hx-trigger="change"
+            hx-target="#workout-save-status-{{ workout.id }}"
+            hx-swap="innerHTML"
+            class="card-theme p-3.5 sm:p-4">
+            {% csrf_token %}
+            <input type="hidden" name="name" value="{{ workout.name }}">
+            <input type="hidden" name="description" value="{{ workout.description }}">
 
-                <div class="space-y-1 pb-3 border-b border-[var(--border-subtle)]">
-                    <div class="flex items-center gap-2">
-                        <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
-                        <span class="text-[10px] font-bold uppercase tracking-wider text-emerald-400">Exercise Builder</span>
+            <div class="grid grid-cols-7 gap-1">
+                {% for day_val, day_name in day_choices %}
+                <label class="cursor-pointer">
+                    <input type="checkbox" name="days" value="{{ day_val }}"
+                        {% if day_val in workout.scheduled_day_indices %}checked{% endif %}
+                        class="sr-only peer">
+                    <div class="h-11 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-elevated)] flex flex-col items-center justify-center text-xs font-semibold text-[var(--text-secondary)] peer-checked:bg-[var(--accent-primary)] peer-checked:text-white peer-checked:border-[var(--accent-primary)] transition-colors">
+                        <span>{{ day_name }}</span>
                     </div>
-                    <h3 class="text-lg font-bold text-[var(--text-primary)]">
-                        Add Exercise to Workout
+                </label>
+                {% endfor %}
+            </div>
+        </form>
+    </div>
+
+    <!-- Configured Exercises List (Newly added exercises appear at the top) -->
+    <div class="section-theme space-y-3">
+        <div class="flex items-center justify-between px-1">
+            <h2 class="text-base font-semibold text-[var(--text-primary)]">
+                Configured Exercises
+            </h2>
+            <span class="text-xs text-[var(--text-muted)]">
+                Latest added at top
+            </span>
+        </div>
+
+        <!-- HTMX Swap Target -->
+        {% include "workouts/partials/exercise_list.html" with workout=workout exercises=exercises %}
+    </div>
+
+    {{ available_exercises_data|json_script:"available-exercises-data" }}
+
+    <!-- Crystallized Glass Modal: Add Exercise -->
+    <dialog id="add-exercise-modal" closedby="any" class="modal-glass"
+        x-data="{
+            exercisesCatalog: [],
+            exerciseId: '',
+            searchQuery: '',
+            dropdownOpen: false,
+            highlightedIndex: 0,
+            selectionError: '',
+            sets: 3,
+            reps: 10,
+            weight: '',
+            stepExerciseWeight(delta) {
+                var cur = window.growParseDecimal(this.weight);
+                if (Number.isNaN(cur) || cur < 0) cur = 0;
+                var next = Math.round((cur + delta) * 100) / 100;
+                if (next <= 0) {
+                    this.weight = '';
+                } else if (next <= 500) {
+                    this.weight = window.growFormatDecimal(next);
+                }
+            },
+            init() {
+                var dataEl = document.getElementById('available-exercises-data');
+                if (dataEl) {
+                    try {
+                        this.exercisesCatalog = JSON.parse(dataEl.textContent);
+                    } catch (e) {
+                        this.exercisesCatalog = [];
+                    }
+                }
+            },
+            get filteredExercises() {
+                var q = this.searchQuery.trim().toLowerCase();
+                if (!q) {
+                    return this.exercisesCatalog;
+                }
+                return this.exercisesCatalog.filter(function (ex) {
+                    if (ex.name.toLowerCase().includes(q) || ex.muscle_group.toLowerCase().includes(q)) {
+                        return true;
+                    }
+                    if (Array.isArray(ex.secondary_muscle_groups)) {
+                        for (var i = 0; i < ex.secondary_muscle_groups.length; i++) {
+                            if (String(ex.secondary_muscle_groups[i]).toLowerCase().includes(q)) {
+                                return true;
+                            }
+                        }
+                    }
+                    return false;
+                });
+            },
+            onSearchInput() {
+                this.exerciseId = '';
+                this.selectionError = '';
+                this.dropdownOpen = true;
+                this.highlightedIndex = 0;
+            },
+            selectExercise(ex) {
+                this.exerciseId = String(ex.id);
+                this.searchQuery = ex.label;
+                this.selectionError = '';
+                this.dropdownOpen = false;
+                this.highlightedIndex = 0;
+            },
+            clearSearch() {
+                this.exerciseId = '';
+                this.searchQuery = '';
+                this.selectionError = '';
+                this.dropdownOpen = true;
+                this.highlightedIndex = 0;
+                this.$nextTick(() => {
+                    if (this.$refs.exerciseSearchInput) {
+                        this.$refs.exerciseSearchInput.focus();
+                    }
+                });
+            },
+            moveHighlight(delta) {
+                if (!this.dropdownOpen) {
+                    this.dropdownOpen = true;
+                    this.highlightedIndex = 0;
+                    return;
+                }
+                var list = this.filteredExercises;
+                if (!list.length) return;
+                this.highlightedIndex = (this.highlightedIndex + delta + list.length) % list.length;
+            },
+            selectHighlighted() {
+                var list = this.filteredExercises;
+                if (this.dropdownOpen && list.length > 0) {
+                    var target = list[this.highlightedIndex] || list[0];
+                    if (target) {
+                        this.selectExercise(target);
+                    }
+                }
+            },
+            validateSelection(event) {
+                if (!this.exerciseId) {
+                    event.preventDefault();
+                    this.selectionError = 'Please select an exercise from the list.';
+                    this.dropdownOpen = true;
+                    this.$nextTick(() => {
+                        if (this.$refs.exerciseSearchInput) {
+                            this.$refs.exerciseSearchInput.focus();
+                        }
+                    });
+                }
+            },
+            resetModalForm() {
+                this.exerciseId = '';
+                this.searchQuery = '';
+                this.dropdownOpen = false;
+                this.highlightedIndex = 0;
+                this.selectionError = '';
+                this.sets = 3;
+                this.reps = 10;
+                this.weight = '';
+            }
+        }">
+        <div class="p-4 sm:p-5 space-y-4">
+            <!-- Modal Header -->
+            <div class="flex items-start justify-between gap-3">
+                <div class="space-y-0.5">
+                    <h3 class="text-base sm:text-lg font-bold text-[var(--text-primary)]">
+                        Add Exercise
                     </h3>
                     <p class="text-xs text-[var(--text-muted)]">
-                        Select an exercise, configure target prescription, and pick scheduled days.
+                        Search or select an exercise and set target sets, reps, and optional weight.
                     </p>
                 </div>
-
-                <form method="post" action="{% url 'workouts:workout_exercise_add' workout.id %}"
-                    hx-post="{% url 'workouts:workout_exercise_add' workout.id %}"
-                    hx-target="#workout-exercise-list"
-                    class="space-y-4">
-                    {% csrf_token %}
-
-                    <!-- Exercise Dropdown from Catalog -->
-                    <div class="space-y-1.5">
-                        <label for="id_exercise_select" class="block text-xs font-bold uppercase tracking-wider text-[var(--text-secondary)]">
-                            Exercise <span class="text-orange-500">*</span>
-                        </label>
-                        <select name="exercise" id="id_exercise_select" required
-                            x-model="exerciseId"
-                            class="input-gym cursor-pointer">
-                            <option value="">-- Choose Exercise from Database --</option>
-                            {% for ex in available_exercises %}
-                            <option value="{{ ex.id }}">{{ ex.name }} ({{ ex.muscle_group }})</option>
-                            {% endfor %}
-                        </select>
-                    </div>
-
-                    <!-- Prescriptions (Sets, Reps, Weight, Rest) -->
-                    <div class="grid grid-cols-2 gap-3">
-                        <!-- Sets -->
-                        <div class="space-y-1">
-                            <label class="block text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)] text-center">
-                                Sets
-                            </label>
-                            <div class="flex items-center gap-1">
-                                <button type="button" @click="if (sets > 1) sets--" class="counter-btn">-</button>
-                                <input type="number" name="target_sets" x-model.number="sets" min="1" max="30"
-                                    class="input-gym text-center font-bold text-base h-11 p-1">
-                                <button type="button" @click="if (sets < 30) sets++" class="counter-btn">+</button>
-                            </div>
-                        </div>
-
-                        <!-- Reps -->
-                        <div class="space-y-1">
-                            <label class="block text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)] text-center">
-                                Reps
-                            </label>
-                            <div class="flex items-center gap-1">
-                                <button type="button" @click="if (reps > 1) reps--" class="counter-btn">-</button>
-                                <input type="number" name="target_reps" x-model.number="reps" min="1" max="200"
-                                    class="input-gym text-center font-bold text-base h-11 p-1">
-                                <button type="button" @click="if (reps < 200) reps++" class="counter-btn">+</button>
-                            </div>
-                        </div>
-
-                        <!-- Weight (kg) -->
-                        <div class="space-y-1">
-                            <label class="block text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)] text-center">
-                                Weight (kg)
-                            </label>
-                            <div class="flex items-center gap-1">
-                                <button type="button" @click="if (weight && weight >= 2.5) weight -= 2.5; else if(weight && weight > 0) weight = 0;" class="counter-btn">-</button>
-                                <input type="number" name="target_weight_kg" x-model.number="weight" min="0" max="500" step="0.5"
-                                    placeholder="Bodyweight"
-                                    class="input-gym text-center font-bold text-sm h-11 p-1">
-                                <button type="button" @click="weight = (weight ? weight + 2.5 : 2.5)" class="counter-btn">+</button>
-                            </div>
-                        </div>
-
-                        <!-- Rest (sec) -->
-                        <div class="space-y-1">
-                            <label class="block text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)] text-center">
-                                Rest (sec)
-                            </label>
-                            <div class="flex items-center gap-1">
-                                <button type="button" @click="if (rest >= 15) rest -= 15" class="counter-btn">-</button>
-                                <input type="number" name="rest_seconds" x-model.number="rest" min="0" max="600" step="5"
-                                    class="input-gym text-center font-bold text-base h-11 p-1">
-                                <button type="button" @click="if (rest <= 585) rest += 15" class="counter-btn">+</button>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- Quick Weight Helpers -->
-                    <div class="flex items-center justify-between text-xs pt-1">
-                        <span class="text-[11px] text-[var(--text-muted)]">Quick weight:</span>
-                        <div class="flex items-center gap-1 flex-wrap">
-                            <button type="button" @click="weight = null" class="px-2 py-0.5 rounded border border-[var(--border-subtle)] text-[11px] hover:border-emerald-500"
-                                :class="!weight ? 'bg-emerald-950/50 text-emerald-300 font-bold' : ''">🌱 BW</button>
-                            <button type="button" @click="weight = 10" class="px-2 py-0.5 rounded bg-[var(--bg-surface)] text-[11px]">10kg</button>
-                            <button type="button" @click="weight = 20" class="px-2 py-0.5 rounded bg-[var(--bg-surface)] text-[11px]">20kg</button>
-                            <button type="button" @click="weight = 40" class="px-2 py-0.5 rounded bg-[var(--bg-surface)] text-[11px]">40kg</button>
-                        </div>
-                    </div>
-
-                    <!-- Scheduled Days Selector (PRD: Multi select, morning/evening splits) -->
-                    <div class="space-y-2 pt-2 border-t border-[var(--border-subtle)]">
-                        <div class="flex items-center justify-between">
-                            <label class="block text-xs font-bold uppercase tracking-wider text-[var(--text-secondary)]">
-                                Schedule Days
-                            </label>
-                            <span class="text-[11px] text-[var(--text-muted)]">Optional multi-select</span>
-                        </div>
-
-                        <div class="grid grid-cols-7 gap-1">
-                            {% for day_val, day_name in day_choices %}
-                            <label class="cursor-pointer">
-                                <input type="checkbox" name="days" value="{{ day_val }}" class="sr-only peer">
-                                <div class="h-11 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] flex flex-col items-center justify-center text-xs font-bold text-[var(--text-muted)] peer-checked:bg-orange-500 peer-checked:text-white peer-checked:border-orange-400 peer-checked:shadow-md transition-all hover:border-[var(--border-active)]">
-                                    <span>{{ day_name }}</span>
-                                </div>
-                            </label>
-                            {% endfor %}
-                        </div>
-                        <p class="text-[11px] text-[var(--text-muted)]">
-                            Select days to place this exercise on your calendar (multiple exercises allowed per day).
-                        </p>
-                    </div>
-
-                    <!-- Submit Add Exercise Button -->
-                    <button type="submit"
-                        class="btn-gym btn-primary-gym w-full h-12 text-sm font-bold shadow-lg flex items-center justify-center gap-2">
-                        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4" />
-                        </svg>
-                        <span>Add Exercise to Workout</span>
-                    </button>
-                </form>
-
+                <button type="button"
+                    @click="closeAddModal()"
+                    class="counter-btn !min-w-[38px] !min-h-[38px] text-[var(--text-muted)] hover:text-[var(--text-primary)] shrink-0"
+                    aria-label="Close modal">
+                    <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+                    </svg>
+                </button>
             </div>
-        </div>
 
-    </div>
+            <!-- Add Exercise Form (Auto-saves Workout & closes modal on submit) -->
+            <form method="post" action="{% url 'workouts:workout_exercise_add' workout.id %}"
+                hx-post="{% url 'workouts:workout_exercise_add' workout.id %}"
+                hx-target="#workout-exercise-list"
+                @submit="validateSelection($event)"
+                @htmx:before-request.camel="validateSelection($event)"
+                @htmx:after-request.camel="if ($event.detail.successful) { resetModalForm(); closeAddModal(); const s = document.getElementById('save-status'); if (s) { s.textContent = '✓ Exercise added & saved'; } }"
+                class="space-y-4">
+                {% csrf_token %}
+
+                <!-- Single-Layer Inset Group Panel (Exercise + Sets + Reps + Weight) -->
+                <div class="card-theme divide-y divide-[var(--border-subtle)] overflow-hidden">
+                    <!-- Searchable Exercise Combobox from Catalog -->
+                    <div class="p-3.5 space-y-2" @click.outside="dropdownOpen = false">
+                        <div class="flex items-center justify-between gap-2">
+                            <label for="id_exercise_select" class="block text-xs font-semibold text-[var(--text-secondary)]">
+                                Exercise <span class="text-accent">*</span>
+                            </label>
+                            <span class="text-[11px] text-[var(--text-muted)] tabular-nums"
+                                x-show="dropdownOpen || searchQuery.length > 0"
+                                x-text="filteredExercises.length + ' match' + (filteredExercises.length === 1 ? '' : 'es')"
+                                style="display: none;">
+                            </span>
+                        </div>
+
+                        <input type="hidden" name="exercise" :value="exerciseId">
+
+                        <div class="relative">
+                            <input type="text"
+                                id="id_exercise_select"
+                                x-ref="exerciseSearchInput"
+                                x-model="searchQuery"
+                                @focus="dropdownOpen = true"
+                                @input="onSearchInput()"
+                                @keydown.arrow-down.prevent="moveHighlight(1)"
+                                @keydown.arrow-up.prevent="moveHighlight(-1)"
+                                @keydown.enter.prevent="selectHighlighted()"
+                                @keydown.escape.stop="dropdownOpen = false"
+                                placeholder="Type to filter (e.g., squat, push-up, legs)..."
+                                autocomplete="off"
+                                role="combobox"
+                                aria-autocomplete="list"
+                                aria-controls="exercise-options-list"
+                                :aria-expanded="dropdownOpen.toString()"
+                                class="input-gym !pr-16">
+
+                            <div class="absolute inset-y-0 right-1.5 flex items-center gap-0.5">
+                                <button type="button"
+                                    x-show="searchQuery.length > 0"
+                                    @click="clearSearch()"
+                                    class="min-w-[34px] min-h-[34px] rounded-lg inline-flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+                                    aria-label="Clear exercise search"
+                                    style="display: none;">
+                                    <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+                                    </svg>
+                                </button>
+                                <button type="button"
+                                    @click="dropdownOpen = !dropdownOpen; if (dropdownOpen) { $nextTick(() => $refs.exerciseSearchInput && $refs.exerciseSearchInput.focus()); }"
+                                    class="min-w-[34px] min-h-[34px] rounded-lg inline-flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+                                    aria-label="Toggle exercise list">
+                                    <svg class="w-4 h-4 transition-transform" :class="dropdownOpen ? 'rotate-180' : ''" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
+                                    </svg>
+                                </button>
+                            </div>
+                        </div>
+
+                        <p x-show="selectionError" x-text="selectionError"
+                            class="text-xs font-medium text-[var(--status-danger)]"
+                            style="display: none;"></p>
+
+                        <!-- Inline Scrollable Filtered Options List -->
+                        <div id="exercise-options-list"
+                            role="listbox"
+                            x-show="dropdownOpen"
+                            class="max-h-52 overflow-y-auto rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-elevated)] divide-y divide-[var(--border-subtle)]"
+                            style="display: none;">
+                            <template x-for="(ex, idx) in filteredExercises" :key="ex.id">
+                                <button type="button"
+                                    role="option"
+                                    :aria-selected="(String(ex.id) === exerciseId).toString()"
+                                    @click="selectExercise(ex)"
+                                    @mouseenter="highlightedIndex = idx"
+                                    class="w-full min-h-[44px] px-3 py-2 text-left flex items-center justify-between gap-2 transition-colors"
+                                    :class="String(ex.id) === exerciseId
+                                        ? 'bg-[var(--accent-subtle)] text-[var(--text-primary)]'
+                                        : (highlightedIndex === idx ? 'bg-[var(--bg-surface)] text-[var(--text-primary)]' : 'text-[var(--text-primary)] hover:bg-[var(--bg-surface)]')">
+                                    <span class="text-xs sm:text-sm font-medium truncate" x-text="ex.name"></span>
+                                    <div class="flex items-center gap-1 shrink-0">
+                                        <span class="text-[10px] px-2 py-0.5 rounded-md badge-neutral" x-text="ex.muscle_group"></span>
+                                        <template x-if="Array.isArray(ex.secondary_muscle_groups) && ex.secondary_muscle_groups.length > 0">
+                                            <span class="text-[10px] text-[var(--text-muted)]" x-text="'+' + ex.secondary_muscle_groups.join(', ')"></span>
+                                        </template>
+                                    </div>
+                                </button>
+                            </template>
+
+                            <div x-show="filteredExercises.length === 0"
+                                class="px-3.5 py-4 text-center text-xs text-[var(--text-muted)]"
+                                style="display: none;">
+                                No exercises matching "<span class="font-semibold text-[var(--text-secondary)]" x-text="searchQuery"></span>"
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Sets Row -->
+                    <div class="flex items-center justify-between gap-3 p-3.5">
+                        <div>
+                            <label for="id_modal_sets" class="block text-xs font-semibold text-[var(--text-primary)]">Sets</label>
+                            <span class="text-[11px] text-[var(--text-muted)]">Working sets</span>
+                        </div>
+                        <div class="flex items-center gap-1.5 shrink-0">
+                            <button type="button" @click="if (sets > 1) sets--" class="counter-btn" aria-label="Decrease sets">-</button>
+                            <input id="id_modal_sets" type="number" name="target_sets" x-model.number="sets" min="1" max="30"
+                                class="input-gym !w-20 text-center font-semibold text-base !h-11 !py-1 !px-2">
+                            <button type="button" @click="if (sets < 30) sets++" class="counter-btn" aria-label="Increase sets">+</button>
+                        </div>
+                    </div>
+
+                    <!-- Reps Row -->
+                    <div class="flex items-center justify-between gap-3 p-3.5">
+                        <div>
+                            <label for="id_modal_reps" class="block text-xs font-semibold text-[var(--text-primary)]">Reps</label>
+                            <span class="text-[11px] text-[var(--text-muted)]">Repetitions per set</span>
+                        </div>
+                        <div class="flex items-center gap-1.5 shrink-0">
+                            <button type="button" @click="if (reps > 1) reps--" class="counter-btn" aria-label="Decrease reps">-</button>
+                            <input id="id_modal_reps" type="number" name="target_reps" x-model.number="reps" min="1" max="200"
+                                class="input-gym !w-20 text-center font-semibold text-base !h-11 !py-1 !px-2">
+                            <button type="button" @click="if (reps < 200) reps++" class="counter-btn" aria-label="Increase reps">+</button>
+                        </div>
+                    </div>
+
+                    <!-- Weight (kg) Row -->
+                    <div class="p-3.5 space-y-2.5">
+                        <div class="flex items-center justify-between gap-3">
+                            <div>
+                                <label for="id_modal_weight" class="block text-xs font-semibold text-[var(--text-primary)]">Weight (kg)</label>
+                                <span class="text-[11px] text-[var(--text-muted)]">Blank or 0 for bodyweight</span>
+                            </div>
+                            <div class="flex items-center gap-1.5 shrink-0">
+                                <button type="button" @click="stepExerciseWeight(-0.5)" class="counter-btn" aria-label="Decrease weight">-</button>
+                                <input id="id_modal_weight" type="text" name="target_weight_kg" x-model="weight" inputmode="decimal" autocomplete="off"
+                                    placeholder="BW"
+                                    class="input-gym !w-20 text-center font-semibold text-base !h-11 !py-1 !px-2">
+                                <button type="button" @click="stepExerciseWeight(0.5)" class="counter-btn" aria-label="Increase weight">+</button>
+                            </div>
+                        </div>
+
+                        <!-- Quick Weight Helpers -->
+                        <div class="flex items-center justify-between text-xs pt-0.5">
+                            <span class="text-[11px] text-[var(--text-muted)]">Presets:</span>
+                            <div class="flex items-center gap-1 flex-wrap tabular-nums">
+                                <button type="button" @click="weight = ''"
+                                    class="px-2 py-0.5 rounded-md text-[11px] font-medium transition-colors"
+                                    :class="!weight ? 'badge-accent' : 'badge-neutral'">Bodyweight</button>
+                                <button type="button" @click="weight = '5'" class="px-2 py-0.5 rounded-md badge-neutral text-[11px]">5kg</button>
+                                <button type="button" @click="weight = '10'" class="px-2 py-0.5 rounded-md badge-neutral text-[11px]">10kg</button>
+                                <button type="button" @click="weight = '20'" class="px-2 py-0.5 rounded-md badge-neutral text-[11px]">20kg</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Modal Footer Actions -->
+                <div class="flex items-center justify-end gap-2 pt-1">
+                    <button type="button" @click="closeAddModal()"
+                        class="btn-gym btn-secondary-gym px-4 text-xs sm:text-sm font-medium">
+                        Cancel
+                    </button>
+                    <button type="submit"
+                        class="btn-gym btn-primary-gym flex-1 sm:flex-none px-5 text-xs sm:text-sm font-semibold gap-1.5">
+                        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
+                        </svg>
+                        <span>Add Exercise</span>
+                    </button>
+                </div>
+            </form>
+        </div>
+    </dialog>
 
 </div>
 {% endblock %}
 
+{% block extra_scripts %}
+<script>
+    (function () {
+        var dialog = document.getElementById('add-exercise-modal');
+        if (!dialog) return;
+        // Fallback light-dismiss for browsers without native closedby="any" support
+        dialog.addEventListener('click', function (event) {
+            if (event.target === dialog) {
+                var rect = dialog.getBoundingClientRect();
+                var clickedOutside = (
+                    event.clientX < rect.left ||
+                    event.clientX > rect.right ||
+                    event.clientY < rect.top ||
+                    event.clientY > rect.bottom
+                );
+                if (clickedOutside) {
+                    dialog.close();
+                }
+            }
+        });
+    })();
+</script>
+{% endblock %}

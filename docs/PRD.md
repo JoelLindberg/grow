@@ -13,11 +13,12 @@
 
 ### 1. Workout Planning
 
-* Defines thestructure of a `Workout`
+* Focuses on **classic bodybuilding exercises**, starting primarily with exercises that can be performed at home using **dumbbells, bodyweight, and resistance bands** (plus floor core tools like the ab wheel).
+* Defines the structure of a `Workout`
     - Exercise
         - Sets
         - Reps
-        - Rest
+        - Weight (kg, optional — defaults to bodyweight)
     - A `Workout` is defined by a name and the exercises that make up the `Workout`.
     - There can be as many `Workouts` as the user wants.
     - `Workouts` can be created, edited, and deleted by the user.
@@ -37,6 +38,13 @@
     - Foods that (when combined) make up full amino acid chains
     - Protein calculation per meal
     - Protein calculation per day
+* Weight Tracking
+    - Allow the user to enter his/her weight at any point of time. Time can be altered by the user when entering the weight.
+    - A graph view page should be available showing the weight trends.
+* Regional & Profile Settings (US & European Formats)
+    - Profile settings page (`/accounts/profile/`) supporting both US and European conventions, with **European defaults**:
+        - **Start of week**: Monday–Sunday (European default) or Sunday–Saturday (US).
+        - **Decimal separator**: Comma (`,`, European default) or dot (`.`, US/International) for weight display. Both `,` and `.` must always be accepted on input for body weight and exercise weights.
 
 ### 2. User Access & Authentication (Invite-Only)
 * **No Open Self-Service Registration**: To prevent platform abuse and eliminate spam management overhead, public registration is disabled initially.
@@ -48,3 +56,9 @@
     - Time-limited validity (e.g., expires after 48–72 hours).
     - Single-use policy: token is invalidated immediately upon successful registration.
     - Bound to the invited email address.
+
+### 3. Background AI processing
+
+* Should look at the workouts performed, weight and meal planning and provide feedback.
+* Runs once a day and provides the feedback as a notification.
+* AI implementation: To be determined

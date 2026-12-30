@@ -1,11 +1,48 @@
 from django import forms
-from workouts.models import Exercise, Workout, WorkoutExercise, WorkoutLog, WorkoutSchedule
+from workouts.models import (
+    Exercise,
+    WeightEntry,
+    Workout,
+    WorkoutExercise,
+    WorkoutLog,
+    WorkoutSchedule,
+)
+
+
+class FlexibleDecimalField(forms.DecimalField):
+    """
+    DecimalField that accepts both comma (',') and dot ('.') as the decimal separator
+    regardless of browser or server locale.
+    """
+
+    def to_python(self, value):
+        if isinstance(value, str):
+            value = value.strip().replace(",", ".")
+        return super().to_python(value)
 
 
 class WorkoutForm(forms.ModelForm):
     """
-    Form for creating and editing a workout's title and description.
+    Form for creating and editing a workout's title, description,
+    and scheduled days of the week.
     """
+
+    DAY_CHOICES = [
+        (0, "Mon"),
+        (1, "Tue"),
+        (2, "Wed"),
+        (3, "Thu"),
+        (4, "Fri"),
+        (5, "Sat"),
+        (6, "Sun"),
+    ]
+
+    days = forms.MultipleChoiceField(
+        choices=DAY_CHOICES,
+        required=False,
+        widget=forms.CheckboxSelectMultiple(),
+        help_text="Days of the week this workout is scheduled on.",
+    )
 
     class Meta:
         model = Workout
@@ -28,29 +65,49 @@ class WorkoutForm(forms.ModelForm):
             ),
         }
 
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        if self.instance and self.instance.pk and self.instance.scheduled_days:
+            initial_days = []
+            for d in self.instance.scheduled_days:
+                initial_days.append(str(d))
+            self.fields["days"].initial = initial_days
+
+    def save(self, commit=True):
+        instance = super().save(commit=False)
+        selected_days = self.cleaned_data.get("days", [])
+        parsed_days = []
+        for d in selected_days:
+            if str(d).isdigit():
+                val = int(d)
+                if 0 <= val <= 6 and val not in parsed_days:
+                    parsed_days.append(val)
+        parsed_days.sort()
+        instance.scheduled_days = parsed_days
+        if commit:
+            instance.save()
+        return instance
+
 
 class WorkoutExerciseForm(forms.ModelForm):
     """
     Form for adding or editing an exercise within a workout.
-    Provides touch-friendly controls for sets, reps, weight (optional/bodyweight),
-    rest intervals (default 60s), and days of the week scheduling.
+    Provides touch-friendly controls for sets, reps, and weight (optional/bodyweight).
+    Accepts both comma and dot decimal separators for weight.
     """
 
-    DAY_CHOICES = [
-        (0, "Mon"),
-        (1, "Tue"),
-        (2, "Wed"),
-        (3, "Thu"),
-        (4, "Fri"),
-        (5, "Sat"),
-        (6, "Sun"),
-    ]
-
-    days = forms.MultipleChoiceField(
-        choices=DAY_CHOICES,
+    target_weight_kg = FlexibleDecimalField(
+        max_digits=5,
+        decimal_places=2,
         required=False,
-        widget=forms.CheckboxSelectMultiple(attrs={"class": "accent-orange-500"}),
-        help_text="Days of the week this exercise is scheduled for.",
+        widget=forms.TextInput(
+            attrs={
+                "class": "input-gym text-center font-bold text-lg",
+                "inputmode": "decimal",
+                "placeholder": "Bodyweight",
+                "id": "id_target_weight_kg",
+            }
+        ),
     )
 
     class Meta:
@@ -60,7 +117,6 @@ class WorkoutExerciseForm(forms.ModelForm):
             "target_sets",
             "target_reps",
             "target_weight_kg",
-            "rest_seconds",
         ]
         widgets = {
             "exercise": forms.Select(
@@ -85,48 +141,22 @@ class WorkoutExerciseForm(forms.ModelForm):
                     "id": "id_target_reps",
                 }
             ),
-            "target_weight_kg": forms.NumberInput(
-                attrs={
-                    "class": "input-gym text-center font-bold text-lg",
-                    "min": 0,
-                    "max": 500,
-                    "step": "0.5",
-                    "placeholder": "Bodyweight",
-                    "id": "id_target_weight_kg",
-                }
-            ),
-            "rest_seconds": forms.NumberInput(
-                attrs={
-                    "class": "input-gym text-center font-bold text-lg",
-                    "min": 0,
-                    "max": 600,
-                    "step": 5,
-                    "id": "id_rest_seconds",
-                }
-            ),
         }
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields["exercise"].queryset = Exercise.objects.all().order_by("muscle_group", "name")
-        self.fields["rest_seconds"].initial = 60
         self.fields["target_weight_kg"].required = False
-        if self.instance and self.instance.pk:
-            self.fields["days"].initial = [str(d) for d in self.instance.scheduled_days]
 
     def clean_target_weight_kg(self):
         val = self.cleaned_data.get("target_weight_kg")
         if val is None or val == 0:
             return None
+        if val < 0:
+            raise forms.ValidationError("Weight cannot be negative.")
+        if val > 500:
+            raise forms.ValidationError("Weight must be 500 kg or less.")
         return val
-
-    def save(self, commit=True):
-        instance = super().save(commit=False)
-        selected_days = self.cleaned_data.get("days", [])
-        instance.scheduled_days = [int(d) for d in selected_days if str(d).isdigit() and 0 <= int(d) <= 6]
-        if commit:
-            instance.save()
-        return instance
 
 
 class WorkoutScheduleForm(forms.ModelForm):
@@ -191,6 +221,64 @@ class WorkoutLogForm(forms.ModelForm):
                 }
             ),
         }
+
+
+class WeightEntryForm(forms.ModelForm):
+    """
+    Form for logging or editing a body weight measurement at any date/time.
+    Accepts both comma and dot decimal separators.
+    """
+
+    weight_kg = FlexibleDecimalField(
+        max_digits=5,
+        decimal_places=2,
+        widget=forms.TextInput(
+            attrs={
+                "class": "input-gym text-center font-semibold text-base",
+                "inputmode": "decimal",
+                "placeholder": "75,0",
+                "required": True,
+            }
+        ),
+    )
+
+    recorded_at = forms.DateTimeField(
+        input_formats=[
+            "%Y-%m-%dT%H:%M",
+            "%Y-%m-%dT%H:%M:%S",
+            "%Y-%m-%d %H:%M",
+            "%Y-%m-%d %H:%M:%S",
+        ],
+        widget=forms.DateTimeInput(
+            format="%Y-%m-%dT%H:%M",
+            attrs={
+                "type": "datetime-local",
+                "class": "input-gym",
+                "required": True,
+            },
+        ),
+    )
+
+    class Meta:
+        model = WeightEntry
+        fields = ["weight_kg", "recorded_at", "notes"]
+        widgets = {
+            "notes": forms.TextInput(
+                attrs={
+                    "class": "input-gym",
+                    "placeholder": "Optional note (e.g., morning fasted)...",
+                    "maxlength": "200",
+                }
+            ),
+        }
+
+    def clean_weight_kg(self):
+        val = self.cleaned_data.get("weight_kg")
+        if val is None or val <= 0:
+            raise forms.ValidationError("Weight must be greater than 0 kg.")
+        if val > 500:
+            raise forms.ValidationError("Weight must be 500 kg or less.")
+        return val
 
 
 # Backward compatibility aliases

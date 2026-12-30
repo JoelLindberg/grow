@@ -1,0 +1,366 @@
+[
+  {
+    "slug": "push-up-normal",
+    "name": "Push-up - Normal",
+    "muscle_group": "Chest",
+    "secondary_muscle_groups": ["Arms", "Core"],
+    "description": "Standard shoulder-width push-up on the floor targeting chest, triceps, and core."
+  },
+  {
+    "slug": "push-up-narrow-diamond",
+    "name": "Push-up - Narrow / Diamond",
+    "muscle_group": "Chest",
+    "secondary_muscle_groups": ["Arms", "Core"],
+    "description": "Hands close together forming a diamond or narrow base to emphasize triceps and inner chest."
+  },
+  {
+    "slug": "push-up-wide",
+    "name": "Push-up - Wide",
+    "muscle_group": "Chest",
+    "secondary_muscle_groups": ["Shoulders", "Arms"],
+    "description": "Wide hand placement on the floor maximizing pectoral stretch and outer chest engagement."
+  },
+  {
+    "slug": "push-up-decline",
+    "name": "Push-up - Decline",
+    "muscle_group": "Chest",
+    "secondary_muscle_groups": ["Shoulders", "Arms", "Core"],
+    "description": "Feet elevated on a chair, couch, or bed to target the upper clavicular pectorals."
+  },
+  {
+    "slug": "push-up-incline",
+    "name": "Push-up - Incline",
+    "muscle_group": "Chest",
+    "secondary_muscle_groups": ["Arms", "Core"],
+    "description": "Hands elevated on a chair or couch for controlled tempo or warmups."
+  },
+  {
+    "slug": "chest-press-dumbbell",
+    "name": "Chest Press - Dumbbell",
+    "muscle_group": "Chest",
+    "secondary_muscle_groups": ["Arms", "Shoulders"],
+    "description": "Lying on the floor, pressing dumbbells upward with safe floor-stopped elbow depth."
+  },
+  {
+    "slug": "chest-fly-dumbbell",
+    "name": "Chest Fly - Dumbbell",
+    "muscle_group": "Chest",
+    "secondary_muscle_groups": ["Shoulders"],
+    "description": "Lying on the floor, wide arc flyes isolating the pectorals with safe floor support."
+  },
+  {
+    "slug": "chest-pullover-dumbbell",
+    "name": "Chest Pullover - Dumbbell",
+    "muscle_group": "Chest",
+    "secondary_muscle_groups": ["Back", "Core"],
+    "description": "Lying on the floor, raising a dumbbell in a controlled overhead arc to stretch and load the chest and lats."
+  },
+  {
+    "slug": "squat-normal-stance",
+    "name": "Squat - Normal Stance",
+    "muscle_group": "Legs",
+    "secondary_muscle_groups": ["Core"],
+    "description": "Standard shoulder-width stance squat targeting quads, glutes, and core."
+  },
+  {
+    "slug": "squat-wide-sumo",
+    "name": "Squat - Wide / Sumo Stance",
+    "muscle_group": "Legs",
+    "secondary_muscle_groups": ["Core"],
+    "description": "Wide-stance squat emphasizing adductors (inner thighs) and glute activation."
+  },
+  {
+    "slug": "squat-goblet",
+    "name": "Squat - Goblet",
+    "muscle_group": "Legs",
+    "secondary_muscle_groups": ["Core", "Arms"],
+    "description": "Holding a dumbbell vertically against chest in a standard stance."
+  },
+  {
+    "slug": "bulgarian-split-squat",
+    "name": "Bulgarian Split Squat",
+    "muscle_group": "Legs",
+    "secondary_muscle_groups": ["Core"],
+    "description": "Unilateral leg exercise with rear foot elevated on a chair, couch, or bench."
+  },
+  {
+    "slug": "calf-raise-standing",
+    "name": "Calf Raise - Standing",
+    "muscle_group": "Legs",
+    "secondary_muscle_groups": [],
+    "description": "Two-legged calf raise on flat floor or step edge for gastrocnemius."
+  },
+  {
+    "slug": "calf-raise-single-leg",
+    "name": "Calf Raise - Single-Leg",
+    "muscle_group": "Legs",
+    "secondary_muscle_groups": [],
+    "description": "Unilateral calf raise on one leg for concentrated intensity."
+  },
+  {
+    "slug": "lunge-walking",
+    "name": "Lunge - Walking",
+    "muscle_group": "Legs",
+    "secondary_muscle_groups": ["Core"],
+    "description": "Dynamic forward lunges targeting quads, glutes, and balance."
+  },
+  {
+    "slug": "lunge-stationary",
+    "name": "Lunge - Stationary",
+    "muscle_group": "Legs",
+    "secondary_muscle_groups": ["Core"],
+    "description": "Forward lunges targeting quads and glutes."
+  },
+  {
+    "slug": "lunge-reverse",
+    "name": "Lunge - Reverse",
+    "muscle_group": "Legs",
+    "secondary_muscle_groups": ["Core"],
+    "description": "Reverse lunges targeting quads and glutes."
+  },
+  {
+    "slug": "lunge-side",
+    "name": "Lunge - Side",
+    "muscle_group": "Legs",
+    "secondary_muscle_groups": ["Core"],
+    "description": "Side lunges targetin quads, glutes, and inner thighs"
+  },
+  {
+    "slug": "lunge-curtsey",
+    "name": "Lunge - Curtsey",
+    "muscle_group": "Legs",
+    "secondary_muscle_groups": ["Core"],
+    "description": "Curtsey lunges targetin glutes, quads and inner thighs"
+  },
+  {
+    "slug": "rdl-barbell",
+    "name": "Romanian Deadlift (RDL) - Barbell",
+    "muscle_group": "Legs",
+    "secondary_muscle_groups": ["Back", "Core"],
+    "description": "Hip-hinge movement holding barbell along shins for hamstrings, glutes, and lower back."
+  },
+  {
+    "slug": "rdl-dumbbell",
+    "name": "Romanian Deadlift (RDL) - Dumbbell",
+    "muscle_group": "Legs",
+    "secondary_muscle_groups": ["Back", "Core"],
+    "description": "Hip-hinge movement holding dumbbells along shins for hamstrings, glutes, and lower back."
+  },
+  {
+    "slug": "ab-wheel-rollout-kneeling",
+    "name": "Ab Wheel Rollout - Kneeling",
+    "muscle_group": "Core",
+    "secondary_muscle_groups": ["Shoulders", "Back"],
+    "description": "Kneeling on floor/mat, rolling the small ab wheel forward into extension and contracting back."
+  },
+  {
+    "slug": "ab-wheel-rollout-isometric-pause",
+    "name": "Ab Wheel Rollout - Isometric Pause",
+    "muscle_group": "Core",
+    "secondary_muscle_groups": ["Shoulders", "Back"],
+    "description": "Rolling the ab wheel out and pausing for 2-3 seconds at peak extension."
+  },
+  {
+    "slug": "plank",
+    "name": "Plank",
+    "muscle_group": "Core",
+    "secondary_muscle_groups": ["Shoulders"],
+    "description": "Isometric forearm hold on the floor for anti-extension core stability."
+  },
+  {
+    "slug": "plank-side",
+    "name": "Plank - Side",
+    "muscle_group": "Core",
+    "secondary_muscle_groups": ["Shoulders"],
+    "description": "Unilateral lateral core hold strengthening obliques and hips."
+  },
+  {
+    "slug": "plank-side-leg-raise",
+    "name": "Plank - Side with Leg Raise",
+    "muscle_group": "Core",
+    "secondary_muscle_groups": ["Legs", "Shoulders"],
+    "description": "Side plank with alternating leg raises targeting hip abductors."
+  },
+  {
+    "slug": "leg-raise-lying",
+    "name": "Leg Raise - Lying",
+    "muscle_group": "Core",
+    "secondary_muscle_groups": [],
+    "description": "Lying flat on the floor, raising straight legs toward ceiling for lower abdominal strength."
+  },
+  {
+    "slug": "mountain-climber",
+    "name": "Mountain Climber",
+    "muscle_group": "Core",
+    "secondary_muscle_groups": ["Legs", "Shoulders"],
+    "description": "Dynamic alternating knee drives from push-up position on the floor."
+  },
+  {
+    "slug": "russian-twist",
+    "name": "Russian Twist",
+    "muscle_group": "Core",
+    "secondary_muscle_groups": [],
+    "description": "Seated rotational exercise with feet on floor or elevated targeting the obliques."
+  },
+  {
+    "slug": "sit-up",
+    "name": "Sit-Up",
+    "muscle_group": "Core",
+    "secondary_muscle_groups": [],
+    "description": "Lying on floor with knees bent, curling the torso upward toward knees for upper abdominal and hip flexor strength."
+  },
+  {
+    "slug": "spider-crawl-floor",
+    "name": "Spider Crawl - Floor",
+    "muscle_group": "Core",
+    "secondary_muscle_groups": ["Shoulders", "Legs"],
+    "description": "Starting in a high push-up position, drive one knee forward toward the same-side elbow while maintaining a flat back, then alternate sides."
+  },
+  {
+    "slug": "bear-crawl",
+    "name": "Bear Crawl",
+    "muscle_group": "Core",
+    "secondary_muscle_groups": ["Shoulders", "Legs", "Full Body"],
+    "description": "Starting in a high push-up position, drive one knee forward toward the same-side elbow while maintaining a flat back, then alternate sides."
+  },
+  {
+    "slug": "bent-over-row-barbell",
+    "name": "Bent-Over Row - Barbell",
+    "muscle_group": "Back",
+    "secondary_muscle_groups": ["Arms", "Core"],
+    "description": "Barbell row targeting the lats, rhomboids, and traps."
+  },
+  {
+    "slug": "bent-over-row-dumbbell",
+    "name": "Bent-Over Row - Dumbbell",
+    "muscle_group": "Back",
+    "secondary_muscle_groups": ["Arms", "Core"],
+    "description": "Hinged at hips with dumbbells, rowing towards waist for lat and rhomboid thickness."
+  },
+  {
+    "slug": "single-arm-row-dumbbell",
+    "name": "Single-Arm Row - Dumbbell",
+    "muscle_group": "Back",
+    "secondary_muscle_groups": ["Arms", "Core"],
+    "description": "One-arm dumbbell row using a chair or couch for torso support."
+  },
+  {
+    "slug": "back-extension-floor-superman",
+    "name": "Back Extension - Floor (Superman)",
+    "muscle_group": "Back",
+    "secondary_muscle_groups": ["Legs", "Core"],
+    "description": "Lying prone on the floor, simultaneously lifting arms, chest, and legs to strengthen the posterior chain."
+  },
+  {
+    "slug": "rear-delt-fly-dumbbell",
+    "name": "Rear Delt Fly - Dumbbell",
+    "muscle_group": "Back",
+    "secondary_muscle_groups": ["Shoulders"],
+    "description": "Hinged forward with light dumbbells, flying outward to isolate rear deltoids."
+  },
+  {
+    "slug": "overhead-press-dumbbell",
+    "name": "Overhead (Military) Press - Dumbbell",
+    "muscle_group": "Shoulders",
+    "secondary_muscle_groups": ["Arms", "Core"],
+    "description": "Seated or standing vertical dumbbell shoulder press."
+  },
+  {
+    "slug": "lateral-raise-dumbbell",
+    "name": "Lateral Raise - Dumbbell",
+    "muscle_group": "Shoulders",
+    "secondary_muscle_groups": [],
+    "description": "Side raises with dumbbells targeting lateral deltoid width."
+  },
+  {
+    "slug": "front-raise-dumbbell",
+    "name": "Front Raise - Dumbbell",
+    "muscle_group": "Shoulders",
+    "secondary_muscle_groups": [],
+    "description": "Front raises isolating the anterior deltoid."
+  },
+  {
+    "slug": "upright-row-dumbbell",
+    "name": "Upright Row - Dumbbell",
+    "muscle_group": "Shoulders",
+    "secondary_muscle_groups": ["Back", "Arms"],
+    "description": "Standing dumbbell rows with elbows driving high and wide, targeting the lateral deltoids."
+  },
+  {
+    "slug": "bicep-curl-dumbbell",
+    "name": "Bicep Curl - Dumbbell",
+    "muscle_group": "Arms",
+    "secondary_muscle_groups": [],
+    "description": "Classic standing or seated dumbbell bicep curl."
+  },
+  {
+    "slug": "bicep-curl-reverse-grip-dumbbell",
+    "name": "Bicep Curl - Reverse Grip, Dumbbell",
+    "muscle_group": "Arms",
+    "secondary_muscle_groups": [],
+    "description": "Classic standing or seated dumbbell bicep curl with reverse grip."
+  },
+  {
+    "slug": "hammer-curl-dumbbell",
+    "name": "Hammer Curl - Dumbbell",
+    "muscle_group": "Arms",
+    "secondary_muscle_groups": [],
+    "description": "Neutral grip dumbbell curl emphasizing brachialis and forearms."
+  },
+  {
+    "slug": "concentration-curl-dumbbell",
+    "name": "Concentration Curl - Dumbbell",
+    "muscle_group": "Arms",
+    "secondary_muscle_groups": [],
+    "description": "Seated curl with elbow braced against inner thigh for peak bicep isolation."
+  },
+  {
+    "slug": "dip",
+    "name": "Dip",
+    "muscle_group": "Arms",
+    "secondary_muscle_groups": ["Chest", "Shoulders"],
+    "description": "Tricep dips using the edge of a sturdy chair, bench, or couch."
+  },
+  {
+    "slug": "overhead-tricep-extension-dumbbell",
+    "name": "Overhead Tricep Extension - Dumbbell",
+    "muscle_group": "Arms",
+    "secondary_muscle_groups": [],
+    "description": "Holding a dumbbell overhead with both hands, lowering behind head and extending elbows."
+  },
+  {
+    "slug": "skull-crusher-floor-dumbbell",
+    "name": "Skull Crusher - Floor Dumbbell",
+    "muscle_group": "Arms",
+    "secondary_muscle_groups": [],
+    "description": "Lying flat on the floor, lowering dumbbells toward ears and pressing to lockout."
+  },
+  {
+    "slug": "wrist-curl-dumbbell",
+    "name": "Wrist Curl - Dumbbell",
+    "muscle_group": "Arms",
+    "secondary_muscle_groups": [],
+    "description": "Performing curls with the palms facing Up to target the forearm flexors and extensors."
+  },
+  {
+    "slug": "wrist-curl-reverse-dumbbell",
+    "name": "Wrist Curl - Reverse, Dumbbell",
+    "muscle_group": "Arms",
+    "secondary_muscle_groups": [],
+    "description": "Performing curls with the palms facing Down to target the forearm extensors and brachioradialis."
+  },
+  {
+    "slug": "clean-and-press-dumbbell",
+    "name": "Clean and Press - Dumbbell",
+    "muscle_group": "Full Body",
+    "secondary_muscle_groups": ["Legs", "Shoulders", "Back", "Arms"],
+    "description": "Explosive movement bringing dumbbells from floor/hang to shoulders and pressing overhead."
+  },
+  {
+    "slug": "burpee",
+    "name": "Burpee",
+    "muscle_group": "Full Body",
+    "secondary_muscle_groups": ["Chest", "Legs", "Core"],
+    "description": "Bodyweight floor chest-to-ground drop followed by jump for metabolic conditioning."
+  }
+]
