@@ -6,8 +6,7 @@ from django.dispatch import receiver
 
 class UserProfile(models.Model):
     """
-    User preferences and profile settings.
-    Stores calendar preferences like preferred start of the week.
+    User preferences, body measurements, and long-term goals.
     """
 
     WEEK_START_CHOICES = [
@@ -18,6 +17,12 @@ class UserProfile(models.Model):
     DECIMAL_SEPARATOR_CHOICES = [
         (",", "Comma (75,5 kg — European)"),
         (".", "Dot (75.5 kg — International)"),
+    ]
+
+    GOAL_CHOICES = [
+        ("muscle_gain", "Muscle Gain"),
+        ("cardio", "Cardio"),
+        ("weight_loss", "Weight Loss"),
     ]
 
     user = models.OneToOneField(
@@ -37,6 +42,25 @@ class UserProfile(models.Model):
         default=",",
         help_text="Preferred decimal separator for displaying weights (both comma and dot are accepted on input).",
     )
+    height_cm = models.DecimalField(
+        max_digits=5,
+        decimal_places=1,
+        null=True,
+        blank=True,
+        help_text="User height in centimeters.",
+    )
+    target_weight_kg = models.DecimalField(
+        max_digits=5,
+        decimal_places=2,
+        null=True,
+        blank=True,
+        help_text="Long-term target body weight in kilograms.",
+    )
+    long_term_goals = models.JSONField(
+        default=list,
+        blank=True,
+        help_text="Selected long-term fitness goals (Muscle Gain, Cardio, Weight Loss).",
+    )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -46,6 +70,18 @@ class UserProfile(models.Model):
 
     def __str__(self):
         return f"{self.user.username}'s Profile ({self.week_start_day})"
+
+    @property
+    def long_term_goal_labels(self):
+        """Return human-readable labels for the user's selected long-term goals."""
+        label_map = dict(self.GOAL_CHOICES)
+        labels = []
+        if not self.long_term_goals:
+            return labels
+        for goal_key in self.long_term_goals:
+            if goal_key in label_map:
+                labels.append(label_map[goal_key])
+        return labels
 
     def get_ordered_weekdays(self):
         """

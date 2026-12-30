@@ -1,6 +1,6 @@
 # UX workflows
 
-
+> **Core Scope — Weekly Planning Only**: GROW focuses strictly on planning on a **Weekly basis** across both Workouts and Nutrition. Users manage simple weekly routines and meal estimates while setting long-term goals on their profile so data stays focused and ready for future AI coaching feedback.
 
 ## Dashboard
 
@@ -30,9 +30,11 @@
       - Displays the latest logged body weight, change since the previous entry, and a compact trend sparkline
       - **+ Log Weight** opens a modal to record weight at any custom date/time
       - **Weight Graph** / **View Graph** opens the full Weight Trends graph page
-    - **Meals**
-      - Today's Meals (placeholder for now)
-3. You can also navigate between **Today**, **Schedule**, **History**, and **Weight** using the navigation menu.
+    - **Weekly Nutrition (Meals)**
+      - Shows a quick summary of your weekly meal plan: estimated daily average protein, carbs, fiber, calories, amino acid completeness status, and any potential nutrient gaps to watch
+      - Lists active weekly meals with their weekly frequency (e.g., `7x/wk`, `3x/wk`, `5x/wk`)
+      - Quick actions to **Edit Meals** / open **Weekly Nutrition** or **+ Add Meal**
+3. You can also navigate between **Today**, **Schedule**, **Nutrition**, **History**, **Weight**, and **Profile** using the navigation menu.
 
 
 ## Today's Workout
@@ -110,13 +112,34 @@ There is no separate **Edit Workouts** overview page—workouts are managed dire
     - Edit or delete recorded entries from the history list below the graph.
 
 
-## Profile Settings (US & European Formats)
+## Weekly Nutrition Planning
+
+GROW's nutrition planning is intentionally relaxed and non-micromanaged—focused on rough weekly estimates rather than weighing every gram or scheduling exact meal times:
+
+1. Login and open **Nutrition** (`/nutrition/`) from the navigation menu or the Dashboard **Weekly Nutrition** widget.
+2. View your **Weekly Estimate Summary**:
+    - Estimated **Daily Averages** (Calories, Protein vs. rough goal target, Carbs, Fat, Fiber, Omega-3).
+    - **Potential Gaps** summary highlighting any essential amino acids, vitamins, or minerals estimated below daily reference levels.
+    - Instant-switch breakdown tabs for **Amino Acids** (all 9 essential amino acids), **Vitamins & Minerals**, and **Fats & Fiber**.
+3. Manage your **Weekly Meals**:
+    - Click **+ Add Meal** to create a recurring meal (e.g., `Breakfast`, `Lunch`, `Dinner`, `Snack`, `Shake / Drink`) and choose how many times per week you roughly eat it (`1x`–`7x / week`, where `7x` = Daily).
+    - Inside **Edit Meal**, toggle `1x`–`7x / week` (auto-saves immediately via HTMX) and tap **+ Add Ingredient** to search the built-in plant-based food catalog (filtering by food name or category) and pick a rough portion multiplier (e.g., `1x` typical serving such as `1 bowl (~80g)`, `0.5x`, `1.5x`, `2x`).
+    - Toggle a meal active/inactive to test changes to your weekly estimate without deleting it.
+4. Browse or extend the **Food Catalog** (`/nutrition/foods/`):
+    - Inspect per-100g and typical serving nutrition for core foods, or add custom foods (`is_core=False`) for personal brands/staples.
+
+
+## Profile Settings (Measurements, Long-Term Goals & Regional Formats)
 
 1. Open **Profile** / **Profile Settings** (`/accounts/profile/`) from the navigation menu.
-2. Configure regional preferences (defaults are European):
+2. Configure **Body Measurements & Long-Term Goals**:
+    - **Height** (`cm`) for body measurement and nutrition context.
+    - **Target Weight** (`kg`) as a long-term weight goal.
+    - **Long-Term Goals** (multi-choice checkboxes): select one or more of **Muscle Gain**, **Cardio**, and **Weight Loss**.
+3. Configure regional preferences (defaults are European):
     - **Start of the Week**: `Monday – Sunday` (European default) or `Sunday – Saturday` (US).
-    - **Decimal Separator**: Comma `,` (European default, e.g. `75,5 kg`) or dot `.` (US/International, e.g. `75.5 kg`) for displaying weights across the app.
-3. Both `,` and `.` are always accepted when entering body weight or exercise weights regardless of the selected display preference.
+    - **Decimal Separator**: Comma `,` (European default, e.g. `75,5 kg`) or dot `.` (US/International, e.g. `75.5 kg`) for displaying weights and measurements across the app.
+4. Both `,` and `.` are always accepted when entering weights, height, or serving portions regardless of the selected display preference.
 
 
 ## User Invitation & Onboarding (Invite-Only)

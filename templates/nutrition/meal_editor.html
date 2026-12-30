@@ -1,0 +1,491 @@
+{% extends "base.html" %}
+{% load weight_filters %}
+
+{% block title %}Edit Meal: {{ meal.name }} — GROW{% endblock %}
+
+{% block content %}
+<div class="space-y-5" x-data="{
+    openAddModal() {
+        const dialog = document.getElementById('add-ingredient-modal');
+        if (dialog && typeof dialog.showModal === 'function') {
+            dialog.showModal();
+        }
+    },
+    closeAddModal() {
+        const dialog = document.getElementById('add-ingredient-modal');
+        if (dialog && dialog.open) {
+            dialog.close();
+        }
+    }
+}">
+
+    <!-- Adaptive Sub-Navigation -->
+    <div class="subnav-shell">
+        <div class="subnav-breadcrumbs">
+            <a href="{% url 'nutrition:overview' %}"
+                class="inline-flex items-center gap-1.5 min-h-[36px] text-xs font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors">
+                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7" />
+                </svg>
+                <span>Nutrition</span>
+            </a>
+            <span id="meal-save-status" class="text-xs font-semibold text-[var(--status-success)]"></span>
+        </div>
+
+        <div class="subnav-actions">
+            <button type="button"
+                @click="openAddModal()"
+                class="btn-gym btn-primary-gym px-4 text-xs sm:text-sm font-semibold gap-1.5">
+                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
+                </svg>
+                <span>Add Ingredient</span>
+            </button>
+
+            <a href="{% url 'nutrition:overview' %}"
+                class="btn-gym btn-secondary-gym px-4 text-xs sm:text-sm font-semibold">
+                Done
+            </a>
+        </div>
+    </div>
+
+    <!-- Meal Metadata Header -->
+    <div class="section-theme space-y-3" x-data="{ editingMeta: false }">
+        <div x-show="!editingMeta" class="flex items-start justify-between gap-3 px-1">
+            <div class="space-y-1">
+                <div class="flex items-center gap-2 flex-wrap">
+                    <span class="text-xs font-medium uppercase tracking-wider text-[var(--text-muted)]">
+                        {{ meal.get_meal_type_display }}
+                    </span>
+                    <span id="meal-frequency-badge-{{ meal.id }}" class="px-2 py-0.5 rounded-md text-[11px] font-medium badge-accent tabular-nums">
+                        {{ meal.frequency_display }}
+                    </span>
+                </div>
+                <h1 class="text-2xl sm:text-3xl font-bold tracking-tight text-[var(--text-primary)]">
+                    {{ meal.name }}
+                </h1>
+                {% if meal.notes %}
+                <p class="text-xs sm:text-sm text-[var(--text-muted)] leading-relaxed">
+                    {{ meal.notes }}
+                </p>
+                {% endif %}
+            </div>
+
+            <button type="button" @click="editingMeta = true"
+                class="btn-gym btn-secondary-gym px-3 text-xs font-medium shrink-0 self-start">
+                Edit Details
+            </button>
+        </div>
+
+        <!-- Edit Metadata Form -->
+        <form x-show="editingMeta" style="display: none;" method="post" action="{% url 'nutrition:meal_edit' meal.id %}"
+            class="card-theme p-3.5 sm:p-5 space-y-4">
+            {% csrf_token %}
+            <input type="hidden" name="times_per_week" value="{{ meal.times_per_week }}">
+            {% if meal.is_active %}<input type="hidden" name="is_active" value="on">{% endif %}
+
+            <div class="space-y-1.5">
+                <label class="block text-xs font-semibold text-[var(--text-secondary)]">Meal Name</label>
+                {{ meal_form.name }}
+            </div>
+            <div class="space-y-1.5">
+                <label class="block text-xs font-semibold text-[var(--text-secondary)]">Meal Type</label>
+                {{ meal_form.meal_type }}
+            </div>
+            <div class="space-y-1.5">
+                <label class="block text-xs font-semibold text-[var(--text-secondary)]">Notes</label>
+                {{ meal_form.notes }}
+            </div>
+            <div class="flex items-center justify-end gap-2">
+                <button type="button" @click="editingMeta = false" class="btn-gym btn-secondary-gym px-3 text-xs font-medium">
+                    Cancel
+                </button>
+                <button type="submit" class="btn-gym btn-primary-gym px-4 text-xs font-semibold">
+                    Save Info
+                </button>
+            </div>
+        </form>
+    </div>
+
+    <!-- Messages -->
+    {% if messages %}
+    <div class="space-y-2">
+        {% for message in messages %}
+        <div class="p-3.5 rounded-xl text-xs sm:text-sm flex items-center justify-between
+            {% if message.tags == 'success' %}
+                badge-success
+            {% elif message.tags == 'error' %}
+                badge-danger
+            {% else %}
+                badge-neutral
+            {% endif %}">
+            <span>{{ message }}</span>
+        </div>
+        {% endfor %}
+    </div>
+    {% endif %}
+
+    <!-- Weekly Frequency Selector (Auto-saves immediately on click via HTMX) -->
+    <div class="section-theme space-y-2.5">
+        <div class="flex items-center justify-between gap-2 px-1">
+            <div>
+                <h2 class="text-base font-semibold text-[var(--text-primary)]">Times per Week</h2>
+                <p class="text-xs text-[var(--text-muted)]">Tap how often you roughly eat this meal each week (auto-saves).</p>
+            </div>
+            <span id="meal-freq-save-status-{{ meal.id }}" class="text-xs shrink-0"></span>
+        </div>
+
+        <form method="post" action="{% url 'nutrition:meal_edit' meal.id %}"
+            hx-post="{% url 'nutrition:meal_edit' meal.id %}"
+            hx-trigger="change"
+            hx-target="#meal-freq-save-status-{{ meal.id }}"
+            hx-swap="innerHTML"
+            class="card-theme p-3.5 sm:p-4">
+            {% csrf_token %}
+            <input type="hidden" name="name" value="{{ meal.name }}">
+            <input type="hidden" name="meal_type" value="{{ meal.meal_type }}">
+            <input type="hidden" name="notes" value="{{ meal.notes }}">
+            {% if meal.is_active %}<input type="hidden" name="is_active" value="on">{% endif %}
+
+            <div class="grid grid-cols-7 gap-1.5">
+                {% for n in frequency_choices %}
+                <label class="cursor-pointer">
+                    <input type="radio" name="times_per_week" value="{{ n }}"
+                        {% if meal.times_per_week == n %}checked{% endif %}
+                        class="sr-only peer">
+                    <div class="h-11 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-elevated)] flex flex-col items-center justify-center text-xs font-semibold tabular-nums text-[var(--text-secondary)] peer-checked:bg-[var(--accent-primary)] peer-checked:text-white peer-checked:border-[var(--accent-primary)] transition-colors">
+                        <span>{{ n }}x</span>
+                    </div>
+                </label>
+                {% endfor %}
+            </div>
+        </form>
+    </div>
+
+    <!-- Per-Meal Nutrient Snapshot -->
+    <div id="meal-nutrient-snapshot">
+        {% include "nutrition/partials/meal_snapshot.html" with snapshot=snapshot %}
+    </div>
+
+    <!-- Ingredients List (HTMX Swap Target) -->
+    <div class="section-theme space-y-3">
+        <div class="flex items-center justify-between px-1">
+            <h2 class="text-base font-semibold text-[var(--text-primary)]">Ingredients</h2>
+            <span class="text-xs text-[var(--text-muted)]">Rough serving portions</span>
+        </div>
+
+        {% include "nutrition/partials/ingredient_list.html" with meal=meal ingredients=ingredients %}
+    </div>
+
+    {{ available_foods_data|json_script:"available-foods-data" }}
+
+    <!-- Crystallized Glass Modal: Add Ingredient -->
+    <dialog id="add-ingredient-modal" closedby="any" class="modal-glass"
+        x-data="{
+            foodsCatalog: [],
+            foodId: '',
+            selectedFood: null,
+            searchQuery: '',
+            dropdownOpen: false,
+            highlightedIndex: 0,
+            selectionError: '',
+            servings: '1',
+            init() {
+                var dataEl = document.getElementById('available-foods-data');
+                if (dataEl) {
+                    try {
+                        this.foodsCatalog = JSON.parse(dataEl.textContent);
+                    } catch (e) {
+                        this.foodsCatalog = [];
+                    }
+                }
+            },
+            get filteredFoods() {
+                var q = this.searchQuery.trim().toLowerCase();
+                if (!q) {
+                    return this.foodsCatalog;
+                }
+                return this.foodsCatalog.filter(function (f) {
+                    return f.name.toLowerCase().includes(q) || f.category.toLowerCase().includes(q);
+                });
+            },
+            get estimatedGrams() {
+                if (!this.selectedFood || this.selectedFood.values_per_serving) return null;
+                var s = window.growParseDecimal(this.servings);
+                if (Number.isNaN(s) || s <= 0) return null;
+                return Math.round(s * this.selectedFood.default_serving_g);
+            },
+            stepServings(delta) {
+                var cur = window.growParseDecimal(this.servings);
+                if (Number.isNaN(cur) || cur <= 0) cur = 1;
+                var next = Math.round((cur + delta) * 100) / 100;
+                if (next < 0.25) next = 0.25;
+                if (next > 20) next = 20;
+                this.servings = window.growFormatDecimal(next);
+            },
+            setServingsPreset(val) {
+                this.servings = window.growFormatDecimal(val);
+            },
+            onSearchInput() {
+                this.foodId = '';
+                this.selectedFood = null;
+                this.selectionError = '';
+                this.dropdownOpen = true;
+                this.highlightedIndex = 0;
+            },
+            selectFood(f) {
+                this.foodId = String(f.id);
+                this.selectedFood = f;
+                this.searchQuery = f.name;
+                this.selectionError = '';
+                this.dropdownOpen = false;
+                this.highlightedIndex = 0;
+            },
+            clearSearch() {
+                this.foodId = '';
+                this.selectedFood = null;
+                this.searchQuery = '';
+                this.selectionError = '';
+                this.dropdownOpen = true;
+                this.highlightedIndex = 0;
+                this.$nextTick(() => {
+                    if (this.$refs.foodSearchInput) {
+                        this.$refs.foodSearchInput.focus();
+                    }
+                });
+            },
+            moveHighlight(delta) {
+                if (!this.dropdownOpen) {
+                    this.dropdownOpen = true;
+                    this.highlightedIndex = 0;
+                    return;
+                }
+                var list = this.filteredFoods;
+                if (!list.length) return;
+                this.highlightedIndex = (this.highlightedIndex + delta + list.length) % list.length;
+            },
+            selectHighlighted() {
+                var list = this.filteredFoods;
+                if (this.dropdownOpen && list.length > 0) {
+                    var target = list[this.highlightedIndex] || list[0];
+                    if (target) {
+                        this.selectFood(target);
+                    }
+                }
+            },
+            validateSelection(event) {
+                if (!this.foodId) {
+                    event.preventDefault();
+                    this.selectionError = 'Please select a food from the list.';
+                    this.dropdownOpen = true;
+                    this.$nextTick(() => {
+                        if (this.$refs.foodSearchInput) {
+                            this.$refs.foodSearchInput.focus();
+                        }
+                    });
+                }
+            },
+            resetModalForm() {
+                this.foodId = '';
+                this.selectedFood = null;
+                this.searchQuery = '';
+                this.dropdownOpen = false;
+                this.highlightedIndex = 0;
+                this.selectionError = '';
+                this.servings = '1';
+            }
+        }">
+        <div class="p-4 sm:p-5 space-y-4">
+            <div class="flex items-start justify-between gap-3">
+                <div class="space-y-0.5">
+                    <h3 class="text-base sm:text-lg font-bold text-[var(--text-primary)]">
+                        Add Ingredient
+                    </h3>
+                    <p class="text-xs text-[var(--text-muted)]">
+                        Search a plant-based food and choose a rough serving size.
+                    </p>
+                </div>
+                <button type="button"
+                    @click="closeAddModal()"
+                    class="counter-btn !min-w-[38px] !min-h-[38px] text-[var(--text-muted)] hover:text-[var(--text-primary)] shrink-0"
+                    aria-label="Close modal">
+                    <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+                    </svg>
+                </button>
+            </div>
+
+            <form method="post" action="{% url 'nutrition:ingredient_add' meal.id %}"
+                hx-post="{% url 'nutrition:ingredient_add' meal.id %}"
+                hx-target="#meal-ingredient-list"
+                @submit="validateSelection($event)"
+                @htmx:before-request.camel="validateSelection($event)"
+                @htmx:after-request.camel="if ($event.detail.successful) { resetModalForm(); closeAddModal(); const s = document.getElementById('meal-save-status'); if (s) { s.textContent = '✓ Ingredient added'; } }"
+                class="space-y-4">
+                {% csrf_token %}
+
+                <div class="card-theme divide-y divide-[var(--border-subtle)] overflow-hidden">
+                    <!-- Searchable Food Combobox -->
+                    <div class="p-3.5 space-y-2" @click.outside="dropdownOpen = false">
+                        <div class="flex items-center justify-between gap-2">
+                            <label for="id_food_select" class="block text-xs font-semibold text-[var(--text-secondary)]">
+                                Food / Ingredient <span class="text-accent">*</span>
+                            </label>
+                            <span class="text-[11px] text-[var(--text-muted)] tabular-nums"
+                                x-show="dropdownOpen || searchQuery.length > 0"
+                                x-text="filteredFoods.length + ' match' + (filteredFoods.length === 1 ? '' : 'es')"
+                                style="display: none;">
+                            </span>
+                        </div>
+
+                        <input type="hidden" name="food_item" :value="foodId">
+
+                        <div class="relative">
+                            <input type="text"
+                                id="id_food_select"
+                                x-ref="foodSearchInput"
+                                x-model="searchQuery"
+                                @focus="dropdownOpen = true"
+                                @input="onSearchInput()"
+                                @keydown.arrow-down.prevent="moveHighlight(1)"
+                                @keydown.arrow-up.prevent="moveHighlight(-1)"
+                                @keydown.enter.prevent="selectHighlighted()"
+                                @keydown.escape.stop="dropdownOpen = false"
+                                placeholder="Type to filter (e.g., oats, tofu, seeds, kale)..."
+                                autocomplete="off"
+                                role="combobox"
+                                aria-autocomplete="list"
+                                aria-controls="food-options-list"
+                                :aria-expanded="dropdownOpen.toString()"
+                                class="input-gym !pr-16">
+
+                            <div class="absolute inset-y-0 right-1.5 flex items-center gap-0.5">
+                                <button type="button"
+                                    x-show="searchQuery.length > 0"
+                                    @click="clearSearch()"
+                                    class="min-w-[34px] min-h-[34px] rounded-lg inline-flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+                                    aria-label="Clear food search"
+                                    style="display: none;">
+                                    <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+                                    </svg>
+                                </button>
+                                <button type="button"
+                                    @click="dropdownOpen = !dropdownOpen; if (dropdownOpen) { $nextTick(() => $refs.foodSearchInput && $refs.foodSearchInput.focus()); }"
+                                    class="min-w-[34px] min-h-[34px] rounded-lg inline-flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+                                    aria-label="Toggle food list">
+                                    <svg class="w-4 h-4 transition-transform" :class="dropdownOpen ? 'rotate-180' : ''" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
+                                    </svg>
+                                </button>
+                            </div>
+                        </div>
+
+                        <p x-show="selectionError" x-text="selectionError"
+                            class="text-xs font-medium text-[var(--status-danger)]"
+                            style="display: none;"></p>
+
+                        <!-- Filtered Options -->
+                        <div id="food-options-list"
+                            role="listbox"
+                            x-show="dropdownOpen"
+                            class="max-h-52 overflow-y-auto rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-elevated)] divide-y divide-[var(--border-subtle)]"
+                            style="display: none;">
+                            <template x-for="(f, idx) in filteredFoods" :key="f.id">
+                                <button type="button"
+                                    role="option"
+                                    :aria-selected="(String(f.id) === foodId).toString()"
+                                    @click="selectFood(f)"
+                                    @mouseenter="highlightedIndex = idx"
+                                    class="w-full min-h-[44px] px-3 py-2 text-left flex items-center justify-between gap-2 transition-colors"
+                                    :class="String(f.id) === foodId
+                                        ? 'bg-[var(--accent-subtle)] text-[var(--text-primary)]'
+                                        : (highlightedIndex === idx ? 'bg-[var(--bg-surface)] text-[var(--text-primary)]' : 'text-[var(--text-primary)] hover:bg-[var(--bg-surface)]')">
+                                    <div class="min-w-0">
+                                        <span class="text-xs sm:text-sm font-medium block truncate" x-text="f.name"></span>
+                                        <span class="text-[10px] text-[var(--text-muted)] block truncate" x-text="f.default_serving_label"></span>
+                                    </div>
+                                    <span class="text-[10px] px-2 py-0.5 rounded-md badge-neutral shrink-0" x-text="f.category"></span>
+                                </button>
+                            </template>
+
+                            <div x-show="filteredFoods.length === 0"
+                                class="px-3.5 py-4 text-center text-xs text-[var(--text-muted)]"
+                                style="display: none;">
+                                No foods matching "<span class="font-semibold text-[var(--text-secondary)]" x-text="searchQuery"></span>"
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Rough Servings Stepper -->
+                    <div class="p-3.5 space-y-2.5">
+                        <div class="flex items-center justify-between gap-3">
+                            <div>
+                                <label for="id_modal_servings" class="block text-xs font-semibold text-[var(--text-primary)]">
+                                    Servings
+                                </label>
+                                <span class="text-[11px] text-[var(--text-muted)]"
+                                    x-text="selectedFood ? (selectedFood.default_serving_label + (estimatedGrams ? ' → ~' + estimatedGrams + 'g' : '')) : '1 = typical rough serving'"></span>
+                            </div>
+                            <div class="flex items-center gap-1.5 shrink-0">
+                                <button type="button" @click="stepServings(-0.5)" class="counter-btn" aria-label="Decrease servings">-</button>
+                                <input id="id_modal_servings" type="text" name="servings" x-model="servings" inputmode="decimal" autocomplete="off"
+                                    class="input-gym !w-20 text-center font-semibold text-base !h-11 !py-1 !px-2">
+                                <button type="button" @click="stepServings(0.5)" class="counter-btn" aria-label="Increase servings">+</button>
+                            </div>
+                        </div>
+
+                        <div class="flex items-center justify-between text-xs pt-0.5">
+                            <span class="text-[11px] text-[var(--text-muted)]">Rough portion:</span>
+                            <div class="flex items-center gap-1 flex-wrap tabular-nums">
+                                <button type="button" @click="setServingsPreset(0.5)" class="px-2 py-0.5 rounded-md badge-neutral text-[11px]">0.5x</button>
+                                <button type="button" @click="setServingsPreset(1)" class="px-2 py-0.5 rounded-md badge-accent text-[11px] font-medium">1x</button>
+                                <button type="button" @click="setServingsPreset(1.5)" class="px-2 py-0.5 rounded-md badge-neutral text-[11px]">1.5x</button>
+                                <button type="button" @click="setServingsPreset(2)" class="px-2 py-0.5 rounded-md badge-neutral text-[11px]">2x</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="flex items-center justify-end gap-2 pt-1">
+                    <button type="button" @click="closeAddModal()"
+                        class="btn-gym btn-secondary-gym px-4 text-xs sm:text-sm font-medium">
+                        Cancel
+                    </button>
+                    <button type="submit"
+                        class="btn-gym btn-primary-gym flex-1 sm:flex-none px-5 text-xs sm:text-sm font-semibold gap-1.5">
+                        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
+                        </svg>
+                        <span>Add Ingredient</span>
+                    </button>
+                </div>
+            </form>
+        </div>
+    </dialog>
+
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+    (function () {
+        var dialog = document.getElementById('add-ingredient-modal');
+        if (!dialog) return;
+        dialog.addEventListener('click', function (event) {
+            if (event.target === dialog) {
+                var rect = dialog.getBoundingClientRect();
+                var clickedOutside = (
+                    event.clientX < rect.left ||
+                    event.clientX > rect.right ||
+                    event.clientY < rect.top ||
+                    event.clientY > rect.bottom
+                );
+                if (clickedOutside) {
+                    dialog.close();
+                }
+            }
+        });
+    })();
+</script>
+{% endblock %}

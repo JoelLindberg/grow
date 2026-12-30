@@ -1,0 +1,286 @@
+{% extends "base.html" %}
+
+{% block title %}{% if is_edit %}Edit {{ food.name }}{% elif is_supplement_preset %}Add Supplement{% else %}Add Custom Food{% endif %} — GROW{% endblock %}
+
+{% block content %}
+<div class="space-y-6" x-data="{
+    perServing: {{ form.values_per_serving.value|yesno:'true,false' }},
+    category: '{{ form.category.value|default:"Other"|escapejs }}',
+    onCategoryChange(val) {
+        this.category = val;
+        if (val === 'Supplements') {
+            this.perServing = true;
+        }
+    }
+}">
+
+    <!-- Adaptive Sub-Navigation -->
+    <div class="subnav-shell">
+        <div class="subnav-breadcrumbs">
+            <a href="{% url 'nutrition:food_catalog' %}"
+                class="inline-flex items-center gap-1.5 min-h-[36px] text-xs font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors">
+                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7" />
+                </svg>
+                <span>Food Catalog</span>
+            </a>
+        </div>
+
+        <div class="subnav-actions">
+            <button type="submit" form="custom-food-form"
+                class="btn-gym btn-primary-gym px-5 text-xs sm:text-sm font-semibold">
+                {% if is_edit %}Save Changes{% else %}Save Item{% endif %}
+            </button>
+            <a href="{% url 'nutrition:food_catalog' %}"
+                class="btn-gym btn-secondary-gym px-4 text-xs sm:text-sm font-semibold">
+                Cancel
+            </a>
+        </div>
+    </div>
+
+    <!-- Header -->
+    <div class="section-theme px-1 space-y-1">
+        <span class="text-xs font-medium uppercase tracking-wider text-[var(--text-muted)]">
+            Food &amp; Supplement Catalog
+        </span>
+        <h1 class="text-2xl sm:text-3xl font-bold tracking-tight text-[var(--text-primary)]">
+            {% if is_edit %}
+                Edit {{ food.name }}
+            {% elif is_supplement_preset %}
+                Add Supplement
+            {% else %}
+                Add Custom Food
+            {% endif %}
+        </h1>
+        <p class="text-xs sm:text-sm text-[var(--text-muted)] leading-relaxed">
+            Enter only the nutrients listed on your label — leave everything else blank or 0. Custom items stay untouched when core foods are synced.
+        </p>
+    </div>
+
+    {% if form.errors %}
+    <div class="p-3.5 rounded-xl text-xs sm:text-sm badge-danger space-y-1">
+        <p class="font-semibold">Please fix the errors below:</p>
+        {% for field in form %}
+            {% for error in field.errors %}
+            <p>{{ field.label }}: {{ error }}</p>
+            {% endfor %}
+        {% endfor %}
+        {% for error in form.non_field_errors %}
+        <p>{{ error }}</p>
+        {% endfor %}
+    </div>
+    {% endif %}
+
+    <form id="custom-food-form" method="post" class="space-y-6">
+        {% csrf_token %}
+
+        <!-- Section 1: Basic Info & Entry Mode -->
+        <div class="section-theme space-y-2.5">
+            <div class="px-1">
+                <h2 class="text-base font-bold text-[var(--text-primary)]">Basic Info</h2>
+            </div>
+
+            <div class="card-theme divide-y divide-[var(--border-subtle)] overflow-hidden">
+                <div class="p-4 space-y-1.5">
+                    <label for="{{ form.name.id_for_label }}" class="block text-xs font-semibold text-[var(--text-primary)]">
+                        Name <span class="text-accent">*</span>
+                    </label>
+                    {{ form.name }}
+                </div>
+
+                <div class="p-4 space-y-1.5">
+                    <label for="{{ form.category.id_for_label }}" class="block text-xs font-semibold text-[var(--text-primary)]">
+                        Category
+                    </label>
+                    <select name="category" id="{{ form.category.id_for_label }}"
+                        @change="onCategoryChange($event.target.value)"
+                        class="input-gym cursor-pointer">
+                        {% for val, label in form.fields.category.choices %}
+                        <option value="{{ val }}" {% if form.category.value == val %}selected{% endif %}>{{ label }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <!-- Entry Mode: Per 100g vs Per 1 Serving (Tablet / Capsule) -->
+                <div class="p-4 space-y-2.5">
+                    <span class="block text-xs font-semibold text-[var(--text-primary)]">
+                        Nutrient Values Entered Per
+                    </span>
+                    <input type="hidden" name="values_per_serving" :value="perServing ? 'on' : ''">
+                    <div class="grid grid-cols-2 gap-2">
+                        <button type="button" @click="perServing = true"
+                            class="min-h-[44px] px-3 py-2 rounded-xl border text-xs font-semibold transition-colors text-center"
+                            :class="perServing
+                                ? 'bg-[var(--accent-primary)] text-white border-[var(--accent-primary)]'
+                                : 'bg-[var(--bg-surface-elevated)] text-[var(--text-secondary)] border-[var(--border-subtle)]'">
+                            1 Serving / Tablet / Capsule
+                        </button>
+                        <button type="button" @click="perServing = false"
+                            class="min-h-[44px] px-3 py-2 rounded-xl border text-xs font-semibold transition-colors text-center"
+                            :class="!perServing
+                                ? 'bg-[var(--accent-primary)] text-white border-[var(--accent-primary)]'
+                                : 'bg-[var(--bg-surface-elevated)] text-[var(--text-secondary)] border-[var(--border-subtle)]'">
+                            100 g (Whole Food)
+                        </button>
+                    </div>
+                    <p class="text-[11px] text-[var(--text-muted)]"
+                        x-text="perServing
+                            ? 'Copy values straight off your supplement label per 1 tablet, capsule, or daily dose.'
+                            : 'Standard nutrition label values per 100g, scaled by your typical rough serving size.'"></p>
+                </div>
+
+                <!-- Serving Size Fields -->
+                <div class="p-4 grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div class="space-y-1.5">
+                        <label for="{{ form.default_serving_label.id_for_label }}" class="block text-xs font-semibold text-[var(--text-primary)]">
+                            Serving Label
+                        </label>
+                        {{ form.default_serving_label }}
+                    </div>
+                    <div class="space-y-1.5" x-show="!perServing" style="display: none;">
+                        <label for="{{ form.default_serving_g.id_for_label }}" class="block text-xs font-semibold text-[var(--text-primary)]">
+                            Typical Serving Weight (g)
+                        </label>
+                        {{ form.default_serving_g }}
+                    </div>
+                </div>
+
+                <div class="p-4 space-y-1.5">
+                    <label for="{{ form.source_notes.id_for_label }}" class="block text-xs font-semibold text-[var(--text-secondary)]">
+                        Brand / Notes (optional)
+                    </label>
+                    {{ form.source_notes }}
+                </div>
+            </div>
+        </div>
+
+        <!-- Section 2: Fats, Omega-3 & Macros -->
+        <div class="section-theme space-y-2.5">
+            <div class="px-1">
+                <h2 class="text-base font-bold text-[var(--text-primary)]">
+                    Fats, Omega-3 &amp; Macros
+                    <span class="text-xs font-normal text-[var(--text-muted)]"
+                        x-text="perServing ? '(per 1 serving)' : '(per 100g)'"></span>
+                </h2>
+                <p class="text-xs text-[var(--text-muted)]">
+                    For Omega-3 capsules, enter grams (e.g., <code>0,5</code> for 500 mg EPA/DHA). Leave unused fields blank.
+                </p>
+            </div>
+
+            <div class="card-theme p-4 grid grid-cols-2 gap-3">
+                <div class="space-y-1">
+                    <label for="{{ form.omega3_g.id_for_label }}" class="block text-xs font-semibold text-[var(--text-primary)]">
+                        Omega-3 (g)
+                    </label>
+                    {{ form.omega3_g }}
+                </div>
+                <div class="space-y-1">
+                    <label for="{{ form.fat_g.id_for_label }}" class="block text-xs font-semibold text-[var(--text-primary)]">
+                        Total Fat (g)
+                    </label>
+                    {{ form.fat_g }}
+                </div>
+                <div class="space-y-1">
+                    <label for="{{ form.calories_kcal.id_for_label }}" class="block text-xs font-semibold text-[var(--text-secondary)]">
+                        Calories (kcal)
+                    </label>
+                    {{ form.calories_kcal }}
+                </div>
+                <div class="space-y-1">
+                    <label for="{{ form.protein_g.id_for_label }}" class="block text-xs font-semibold text-[var(--text-secondary)]">
+                        Protein (g)
+                    </label>
+                    {{ form.protein_g }}
+                </div>
+                <div class="space-y-1">
+                    <label for="{{ form.carbs_g.id_for_label }}" class="block text-xs font-semibold text-[var(--text-secondary)]">
+                        Carbs (g)
+                    </label>
+                    {{ form.carbs_g }}
+                </div>
+                <div class="space-y-1">
+                    <label for="{{ form.fiber_g.id_for_label }}" class="block text-xs font-semibold text-[var(--text-secondary)]">
+                        Fiber (g)
+                    </label>
+                    {{ form.fiber_g }}
+                </div>
+                <div class="space-y-1">
+                    <label for="{{ form.saturated_fat_g.id_for_label }}" class="block text-xs font-semibold text-[var(--text-secondary)]">
+                        Saturated Fat (g)
+                    </label>
+                    {{ form.saturated_fat_g }}
+                </div>
+                <div class="space-y-1">
+                    <label for="{{ form.omega6_g.id_for_label }}" class="block text-xs font-semibold text-[var(--text-secondary)]">
+                        Omega-6 (g)
+                    </label>
+                    {{ form.omega6_g }}
+                </div>
+            </div>
+        </div>
+
+        <!-- Section 3: Vitamins -->
+        <div class="section-theme space-y-2.5">
+            <div class="px-1">
+                <h2 class="text-base font-bold text-[var(--text-primary)]">
+                    Vitamins
+                    <span class="text-xs font-normal text-[var(--text-muted)]"
+                        x-text="perServing ? '(per 1 serving)' : '(per 100g)'"></span>
+                </h2>
+                <p class="text-xs text-[var(--text-muted)]">
+                    Fill in the vitamins included in your multivitamin or fortified product.
+                </p>
+            </div>
+
+            <div class="card-theme p-4 grid grid-cols-2 gap-3">
+                {% for field in form.get_vitamin_fields %}
+                <div class="space-y-1">
+                    <label for="{{ field.id_for_label }}" class="block text-xs font-semibold text-[var(--text-primary)]">
+                        {{ field.label }}
+                    </label>
+                    {{ field }}
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+
+        <!-- Section 4: Minerals -->
+        <div class="section-theme space-y-2.5">
+            <div class="px-1">
+                <h2 class="text-base font-bold text-[var(--text-primary)]">
+                    Minerals
+                    <span class="text-xs font-normal text-[var(--text-muted)]"
+                        x-text="perServing ? '(per 1 serving)' : '(per 100g)'"></span>
+                </h2>
+                <p class="text-xs text-[var(--text-muted)]">
+                    Fill in the minerals included in your supplement or custom food.
+                </p>
+            </div>
+
+            <div class="card-theme p-4 grid grid-cols-2 gap-3">
+                {% for field in form.get_mineral_fields %}
+                <div class="space-y-1">
+                    <label for="{{ field.id_for_label }}" class="block text-xs font-semibold text-[var(--text-primary)]">
+                        {{ field.label }}
+                    </label>
+                    {{ field }}
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+    </form>
+
+    {% if is_edit %}
+    <div class="px-1 pt-2 flex justify-end">
+        <form method="post" action="{% url 'nutrition:food_delete' food.id %}"
+            onsubmit="return confirm('Delete \'{{ food.name }}\' from your catalog? This will also remove it from any meals using it.');">
+            {% csrf_token %}
+            <button type="submit" class="btn-gym badge-danger px-4 text-xs font-semibold">
+                Delete Custom Item
+            </button>
+        </form>
+    </div>
+    {% endif %}
+
+</div>
+{% endblock %}

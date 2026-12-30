@@ -56,9 +56,10 @@ See [ARCHITECTURE.md](ARCHITECTURE.md) for detailed technical design and [docs/P
     python manage.py migrate
     ```
 
-6. **Seed (sync) the DB with base exercises**:
+6. **Seed (sync) the DB with base exercises and core plant-based foods**:
     ```bash
     python manage.py sync_exercises
+    python manage.py sync_foods
     ```
     *Note: This can also be done via admin/ but you would first need to create and login with the superuser first (next step required).*
 

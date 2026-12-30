@@ -5,6 +5,7 @@
 * Web App (PWA)
     - Mobile-first, installable to home screen
     - Offline-resilient workout logging for gym environments with poor connectivity
+    - **Weekly-Only Planning Scope**: Both workout scheduling and plant-based nutrition planning operate strictly on a weekly cycle, keeping the UX lightweight while supplying structured weekly inputs and long-term goals for future AI feedback.
 
 # Hosting
 
@@ -117,26 +118,36 @@ Unlike decoupled token architectures, Django provides full relational integrity,
 
 ```mermaid
 erDiagram
+    User ||--|| UserProfile : configures
     User ||--o{ Workout : owns
     User ||--o{ WorkoutSchedule : schedules
     User ||--o{ WorkoutLog : logs
     User ||--o{ WeightEntry : logs
-    User ||--o{ MealPlan : creates
+    User ||--o{ Meal : plans
     User ||--o{ UserInvitation : invites
 
     Workout ||--o{ WorkoutExercise : contains
     Workout ||--o{ WorkoutSchedule : assigned_to
     Exercise ||--o{ WorkoutExercise : defines
     Workout ||--o{ WorkoutLog : references
-    
-    FoodItem ||--o{ MealItem : includes
-    MealPlan ||--o{ MealItem : contains
-    FoodItem ||--|| AminoAcidProfile : provides
+
+    Meal ||--o{ MealIngredient : contains
+    FoodItem ||--o{ MealIngredient : used_in
 
     User {
         int id PK
         string username
         string email
+    }
+
+    UserProfile {
+        int id PK
+        int user_id FK
+        string week_start_day
+        string decimal_separator
+        decimal height_cm
+        decimal target_weight_kg
+        json long_term_goals
     }
 
     UserInvitation {
@@ -207,6 +218,44 @@ erDiagram
         datetime recorded_at
         string notes
     }
+
+    FoodItem {
+        int id PK
+        string slug UK
+        string name UK
+        string category
+        bool is_core
+        int default_serving_g
+        string default_serving_label
+        decimal calories_kcal
+        decimal protein_g
+        decimal carbs_g
+        decimal fat_g
+        decimal saturated_fat_g
+        decimal fiber_g
+        decimal omega3_g
+        decimal omega6_g
+        json amino_acids_mg
+        json micronutrients
+    }
+
+    Meal {
+        int id PK
+        int user_id FK
+        string name
+        string meal_type
+        int times_per_week
+        bool is_active
+        string notes
+    }
+
+    MealIngredient {
+        int id PK
+        int meal_id FK
+        int food_item_id FK
+        decimal servings
+        int order
+    }
 ```
 
 ### Core Exercise Catalog (`core_exercises.json`)
@@ -215,6 +264,13 @@ erDiagram
 - **Custom vs. core (`is_core`)**: Synced entries are marked `is_core=True`; user-created exercises (`is_core=False`) are left untouched.
 - **Categories**: `muscle_group` is the primary group (used for volume summaries); `secondary_muscle_groups` lists extra groups for compound lifts and search filtering.
 - **How to sync**: Run `python manage.py sync_exercises` or click **Sync Core Exercises** in Django Admin (`/admin/workouts/exercise/`).
+
+### Core Food Catalog (`core_foods.json`)
+- **Source of truth**: Repo-managed plant-based foods live in `nutrition/data/core_foods.json` with approximate per-100g nutritional data (macros, fiber, omega-3/6 fats, all 9 essential amino acids in mg, and key plant-based vitamins/minerals) plus a typical rough serving size (`default_serving_g` and `default_serving_label`).
+- **Safe renames (`slug`)**: Sync matches on `slug` first, then case-insensitive `name`, updating existing rows in place without breaking references in saved `MealIngredient` rows.
+- **Custom vs. core (`is_core`)**: Synced entries are marked `is_core=True`; user-created custom foods (`is_core=False`) are left untouched.
+- **Relaxed weekly calculation**: Each active `Meal` has a `times_per_week` frequency (`1`–`7`). Weekly totals sum `ingredient_nutrients * times_per_week`, and daily averages divide by `7` to estimate whether any essential amino acids, macros, fiber, fats, vitamins, or minerals are running low across the week.
+- **How to sync**: Run `python manage.py sync_foods` or click **Sync Core Foods** in Django Admin (`/admin/nutrition/fooditem/`).
 
 
 # User Onboarding & Invite-Only Architecture

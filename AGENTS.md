@@ -1,7 +1,7 @@
 # GROW — AI Agent Instructions & Project Manifest
 
 ## Project Overview
-GROW is a mobile-first Progressive Web App (PWA) for workout logging and plant-based meal planning.
+GROW is a mobile-first Progressive Web App (PWA) for **weekly-basis** workout logging and relaxed plant-based meal planning (with long-term goals on the user profile feeding future AI coaching).
 - **Product Spec & Features**: See [docs/PRD.md](docs/PRD.md)
 - **Technical Architecture**: See [ARCHITECTURE.md](ARCHITECTURE.md)
 - **user flows and intended usage**: See [docs/USER-FLOWS.md](docs/USER-FLOWS.md)
@@ -52,8 +52,9 @@ python manage.py check
 # Open Django shell
 python manage.py shell
 
-# Seed (sync) the DB with base exercises
+# Seed (sync) the DB with base exercises and plant-based core foods
 python manage.py sync_exercises
+python manage.py sync_foods
 ```
 
 ## Testing

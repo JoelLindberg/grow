@@ -13,6 +13,7 @@ from django.utils import timezone
 from django.views.generic import TemplateView
 
 from accounts.models import UserProfile
+from config import __version__
 from workouts.models import (
     Exercise,
     PlanExercise,
@@ -46,7 +47,7 @@ class IndexPageTests(TestCase):
         self.assertIn("theme.css", content)
         self.assertIn("grow_theme", content)
         self.assertIn("Alpha", content)
-        self.assertIn("v0.1-alpha", content)
+        self.assertIn(f"v{__version__}", content)
 
 
 class HomeExerciseDatabaseTests(TestCase):

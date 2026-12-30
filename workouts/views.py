@@ -8,6 +8,8 @@ from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from accounts.models import UserProfile
+from nutrition.models import Meal
+from nutrition.services import build_weekly_nutrition_summary
 from workouts.forms import (
     WeightEntryForm,
     WorkoutExerciseForm,
@@ -288,6 +290,19 @@ def dashboard_view(request):
     chronological_recent_weights = list(reversed(recent_weight_entries))
     weight_sparkline = _build_weight_sparkline(chronological_recent_weights)
 
+    # Weekly Nutrition summary for dashboard widget
+    user_meals = list(
+        Meal.objects.filter(user=request.user)
+        .prefetch_related("ingredients__food_item")
+        .order_by("meal_type", "name")
+    )
+    latest_weight_val = latest_weight_entry.weight_kg if latest_weight_entry else None
+    nutrition_summary = build_weekly_nutrition_summary(
+        user_meals,
+        profile=profile,
+        latest_weight_kg=latest_weight_val,
+    )
+
     return render(
         request,
         "dashboard.html",
@@ -319,6 +334,7 @@ def dashboard_view(request):
             "weight_delta_display": weight_delta_display,
             "weight_delta_direction": weight_delta_direction,
             "weight_sparkline": weight_sparkline,
+            "nutrition_summary": nutrition_summary,
             "now_local_input": timezone.localtime(timezone.now()).strftime("%Y-%m-%dT%H:%M"),
         },
     )

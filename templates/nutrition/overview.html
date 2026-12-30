@@ -1,0 +1,459 @@
+{% extends "base.html" %}
+{% load weight_filters %}
+
+{% block title %}Weekly Nutrition — GROW{% endblock %}
+
+{% block content %}
+<div class="space-y-6" x-data="{ activeTab: 'aminos' }">
+
+    <!-- Adaptive Sub-Navigation -->
+    <div class="subnav-shell">
+        <div class="subnav-breadcrumbs">
+            <a href="{% url 'dashboard' %}"
+                class="inline-flex items-center gap-1.5 min-h-[36px] text-xs font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors">
+                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7" />
+                </svg>
+                <span>Today</span>
+            </a>
+        </div>
+
+        <div class="subnav-actions">
+            <a href="{% url 'nutrition:food_catalog' %}"
+                class="btn-gym btn-secondary-gym px-3.5 text-xs sm:text-sm font-medium">
+                Food Catalog
+            </a>
+            <a href="{% url 'nutrition:meal_create' %}"
+                class="btn-gym btn-primary-gym px-4 text-xs sm:text-sm font-semibold gap-1.5">
+                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
+                </svg>
+                <span>Add Meal</span>
+            </a>
+        </div>
+    </div>
+
+    <!-- Header -->
+    <div class="section-theme px-1 space-y-1">
+        <span class="text-xs font-medium uppercase tracking-wider text-[var(--text-muted)]">Weekly Estimate</span>
+        <h1 class="text-2xl sm:text-3xl font-bold tracking-tight text-[var(--text-primary)]">
+            Weekly Nutrition
+        </h1>
+        <p class="text-xs sm:text-sm text-[var(--text-muted)] leading-relaxed">
+            Rough weekly meal plan to spot missing amino acids, vitamins, minerals, fats, fiber, or protein — no daily micro-logging required.
+        </p>
+    </div>
+
+    <!-- Messages -->
+    {% if messages %}
+    <div class="space-y-2">
+        {% for message in messages %}
+        <div class="p-3.5 rounded-xl text-xs sm:text-sm flex items-center justify-between
+            {% if message.tags == 'success' %}
+                badge-success
+            {% elif message.tags == 'error' %}
+                badge-danger
+            {% else %}
+                badge-neutral
+            {% endif %}">
+            <span>{{ message }}</span>
+        </div>
+        {% endfor %}
+    </div>
+    {% endif %}
+
+    <!-- Empty State Banner -->
+    {% if summary.total_meal_count == 0 %}
+    <div class="card-theme !border-[var(--accent-border)] bg-[var(--accent-subtle)] p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div class="space-y-1">
+            <h2 class="text-sm sm:text-base font-bold text-[var(--text-primary)]">
+                Build your rough weekly meal plan
+            </h2>
+            <p class="text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed">
+                Add recurring meals like Breakfast (7x/week), Lunch (7x/week), Dinner (3x/week), or a Protein Shake (5x/week) to estimate your daily nutritional coverage.
+            </p>
+        </div>
+        <a href="{% url 'nutrition:meal_create' %}"
+            class="btn-gym btn-primary-gym px-4 text-xs sm:text-sm font-semibold shrink-0 self-start sm:self-auto">
+            + Add First Meal
+        </a>
+    </div>
+    {% endif %}
+
+    <!-- Section 1: Daily Average Estimate & Gaps -->
+    <div class="section-theme space-y-2.5">
+        <div class="flex items-center justify-between px-1">
+            <div>
+                <h2 class="text-base font-bold text-[var(--text-primary)]">Daily Average Estimate</h2>
+                <p class="text-xs text-[var(--text-muted)]">
+                    Based on {{ summary.active_meal_count }} active weekly meal{% if summary.active_meal_count != 1 %}s{% endif %} &divide; 7 days
+                </p>
+            </div>
+            <span class="text-[11px] font-medium text-[var(--text-muted)] tabular-nums">
+                Ref: {{ summary.reference_weight_kg|fmt_dec:USER_DECIMAL_SEPARATOR }} kg
+            </span>
+        </div>
+
+        <div class="card-theme divide-y divide-[var(--border-subtle)] overflow-hidden">
+            <!-- Top 4 Macros Grid -->
+            <div class="grid grid-cols-2 sm:grid-cols-4 divide-y sm:divide-y-0 divide-x divide-[var(--border-subtle)] tabular-nums">
+                <div class="p-3.5 text-center">
+                    <span class="text-[11px] font-medium uppercase tracking-wider text-[var(--text-muted)] block">Calories</span>
+                    <span class="text-xl font-bold text-[var(--text-primary)] mt-0.5 block">
+                        {{ summary.daily.calories_kcal }}
+                    </span>
+                    <span class="text-[11px] text-[var(--text-muted)]">kcal / day</span>
+                </div>
+                <div class="p-3.5 text-center">
+                    <span class="text-[11px] font-medium uppercase tracking-wider text-[var(--text-muted)] block">Protein</span>
+                    <span class="text-xl font-bold text-accent mt-0.5 block">
+                        {{ summary.daily.protein_g|fmt_dec:USER_DECIMAL_SEPARATOR }} g
+                    </span>
+                    <span class="text-[11px] text-[var(--text-muted)]">target ~{{ summary.protein_target_g }}g</span>
+                </div>
+                <div class="p-3.5 text-center">
+                    <span class="text-[11px] font-medium uppercase tracking-wider text-[var(--text-muted)] block">Carbs</span>
+                    <span class="text-xl font-bold text-[var(--text-primary)] mt-0.5 block">
+                        {{ summary.daily.carbs_g|fmt_dec:USER_DECIMAL_SEPARATOR }} g
+                    </span>
+                    <span class="text-[11px] text-[var(--text-muted)]">Fiber {{ summary.daily.fiber_g|fmt_dec:USER_DECIMAL_SEPARATOR }}g</span>
+                </div>
+                <div class="p-3.5 text-center">
+                    <span class="text-[11px] font-medium uppercase tracking-wider text-[var(--text-muted)] block">Fat</span>
+                    <span class="text-xl font-bold text-[var(--text-primary)] mt-0.5 block">
+                        {{ summary.daily.fat_g|fmt_dec:USER_DECIMAL_SEPARATOR }} g
+                    </span>
+                    <span class="text-[11px] text-[var(--text-muted)]">&Omega;-3 {{ summary.daily.omega3_g|fmt_dec:USER_DECIMAL_SEPARATOR }}g</span>
+                </div>
+            </div>
+
+            <!-- Protein Target Bar & Goal Context -->
+            <div class="p-3.5 sm:p-4 space-y-2">
+                <div class="flex items-center justify-between gap-2 text-xs">
+                    <span class="font-semibold text-[var(--text-primary)]">
+                        Protein vs. Rough Target
+                        <span class="font-normal text-[var(--text-muted)]">({{ summary.protein_reason }})</span>
+                    </span>
+                    <span class="font-semibold tabular-nums {% if summary.protein_status == 'covered' %}text-[var(--status-success)]{% elif summary.protein_status == 'close' %}text-[var(--status-warning)]{% else %}text-[var(--status-danger)]{% endif %}">
+                        {{ summary.protein_percent }}%
+                    </span>
+                </div>
+                <div class="h-2 rounded-full bg-[var(--bg-surface-elevated)] overflow-hidden" role="progressbar"
+                    aria-valuenow="{{ summary.protein_percent }}" aria-valuemin="0" aria-valuemax="100"
+                    aria-label="Daily protein target coverage">
+                    <div class="h-full rounded-full {% if summary.protein_status == 'covered' %}bg-[var(--status-success)]{% elif summary.protein_status == 'close' %}bg-[var(--status-warning)]{% else %}bg-[var(--status-danger)]{% endif %}"
+                        style="width: {{ summary.protein_bar_percent }}%;"></div>
+                </div>
+                <div class="flex items-center justify-between flex-wrap gap-2 text-[11px] text-[var(--text-muted)]">
+                    <span>Using {{ summary.weight_source }} ({{ summary.reference_weight_kg|fmt_dec:USER_DECIMAL_SEPARATOR }} kg)</span>
+                    <a href="{% url 'profile' %}" class="font-semibold text-accent hover:underline">
+                        {% if profile.long_term_goal_labels %}
+                            Goals: {{ profile.long_term_goal_labels|join:", " }}
+                        {% else %}
+                            Set height &amp; goals &rarr;
+                        {% endif %}
+                    </a>
+                </div>
+            </div>
+
+            <!-- Potential Gaps Callout -->
+            {% if summary.active_meal_count > 0 %}
+            <div class="p-3.5 sm:p-4 space-y-2 bg-[var(--bg-surface-elevated)]">
+                <div class="flex items-center justify-between gap-2 flex-wrap">
+                    <span class="text-xs font-semibold text-[var(--text-primary)]">
+                        Weekly Coverage Check
+                    </span>
+                    {% if summary.amino_complete %}
+                    <span class="text-[11px] font-semibold px-2 py-0.5 rounded-md badge-success">
+                        All 9 Essential Amino Acids Covered
+                    </span>
+                    {% else %}
+                    <span class="text-[11px] font-semibold px-2 py-0.5 rounded-md badge-warning">
+                        Low Amino Acid{% if summary.low_amino_names|length != 1 %}s{% endif %}: {{ summary.low_amino_names|join:", " }}
+                    </span>
+                    {% endif %}
+                </div>
+
+                {% if summary.potential_gaps %}
+                <p class="text-xs text-[var(--text-secondary)]">
+                    Potential gaps to keep an eye on (&lt; 75% of daily reference):
+                </p>
+                <div class="flex flex-wrap gap-1.5 pt-0.5">
+                    {% for gap in summary.potential_gaps %}
+                    <span class="text-[11px] font-medium px-2 py-0.5 rounded-md badge-warning tabular-nums">
+                        {{ gap }}
+                    </span>
+                    {% endfor %}
+                </div>
+                {% else %}
+                <p class="text-xs text-[var(--status-success)] font-medium">
+                    No major nutrient gaps detected across your weekly meal estimate.
+                </p>
+                {% endif %}
+            </div>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- Section 2: Recurring Weekly Meals -->
+    <div class="section-theme space-y-2.5">
+        <div class="flex items-center justify-between px-1">
+            <div>
+                <h2 class="text-base font-bold text-[var(--text-primary)]">Weekly Meals</h2>
+                <p class="text-xs text-[var(--text-muted)]">Recurring meals and how often you roughly eat them</p>
+            </div>
+            <a href="{% url 'nutrition:meal_create' %}" class="text-xs font-semibold text-accent hover:underline">
+                + Add Meal
+            </a>
+        </div>
+
+        {% if summary.meal_summaries %}
+        <div class="space-y-2.5">
+            {% for item in summary.meal_summaries %}
+            <div class="card-theme p-3.5 sm:p-4 space-y-2.5 {% if not item.meal.is_active %}opacity-65{% endif %}">
+                <div class="flex items-start justify-between gap-3">
+                    <div class="space-y-1 min-w-0">
+                        <div class="flex items-center gap-1.5 flex-wrap">
+                            <span class="text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded badge-neutral">
+                                {{ item.meal.get_meal_type_display }}
+                            </span>
+                            <span class="text-[11px] font-semibold px-2 py-0.5 rounded badge-accent tabular-nums">
+                                {{ item.meal.short_frequency_display }}
+                            </span>
+                            {% if not item.meal.is_active %}
+                            <span class="text-[10px] font-semibold px-2 py-0.5 rounded badge-warning">
+                                Paused
+                            </span>
+                            {% endif %}
+                        </div>
+                        <h3 class="font-bold text-base text-[var(--text-primary)] truncate">
+                            {{ item.meal.name }}
+                        </h3>
+                    </div>
+
+                    <div class="flex items-center gap-1.5 shrink-0">
+                        <!-- Toggle Active / Paused -->
+                        <form method="post" action="{% url 'nutrition:meal_toggle_active' item.meal.id %}" class="inline m-0">
+                            {% csrf_token %}
+                            <button type="submit"
+                                class="btn-gym btn-secondary-gym px-2.5 text-xs font-medium text-[var(--text-secondary)]"
+                                title="{% if item.meal.is_active %}Pause from weekly estimate{% else %}Include in weekly estimate{% endif %}">
+                                {% if item.meal.is_active %}Pause{% else %}Enable{% endif %}
+                            </button>
+                        </form>
+
+                        <!-- Edit Meal -->
+                        <a href="{% url 'nutrition:meal_edit' item.meal.id %}"
+                            class="btn-gym btn-secondary-gym px-2.5 text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                            title="Edit {{ item.meal.name }}"
+                            aria-label="Edit {{ item.meal.name }}">
+                            <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M16.862 4.487a2.1 2.1 0 112.97 2.97L7.5 19.79l-4 1 1-4L16.862 4.487z" />
+                            </svg>
+                        </a>
+
+                        <!-- Delete Meal -->
+                        <form method="post" action="{% url 'nutrition:meal_delete' item.meal.id %}"
+                            onsubmit="return confirm('Delete \'{{ item.meal.name }}\' from your weekly meals?');"
+                            class="inline m-0">
+                            {% csrf_token %}
+                            <button type="submit"
+                                class="btn-gym btn-secondary-gym px-2.5 text-[var(--text-muted)] hover:text-[var(--status-danger)]"
+                                title="Delete {{ item.meal.name }}"
+                                aria-label="Delete {{ item.meal.name }}">
+                                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                                </svg>
+                            </button>
+                        </form>
+                    </div>
+                </div>
+
+                <!-- Ingredient Chips / Summary -->
+                {% if item.ingredients %}
+                <p class="text-xs text-[var(--text-secondary)] leading-relaxed">
+                    {% for ing in item.ingredients %}{{ ing.food_item.name }}{% if ing.servings != 1 %} ({{ ing.servings|fmt_dec:USER_DECIMAL_SEPARATOR }}x){% endif %}{% if not forloop.last %}, {% endif %}{% endfor %}
+                </p>
+                {% else %}
+                <p class="text-xs text-[var(--text-muted)] italic">
+                    No ingredients added yet —
+                    <a href="{% url 'nutrition:meal_edit' item.meal.id %}" class="font-semibold text-accent not-italic hover:underline">add ingredients</a>.
+                </p>
+                {% endif %}
+
+                <!-- Per-Meal Rough Macros -->
+                <div class="pt-2 border-t border-[var(--border-subtle)] flex items-center justify-between gap-2 flex-wrap text-xs text-[var(--text-muted)] tabular-nums">
+                    <span>Per meal: <strong class="text-[var(--text-primary)]">{{ item.calories_kcal }} kcal</strong></span>
+                    <div class="flex items-center gap-3">
+                        <span>P <strong class="text-[var(--text-primary)]">{{ item.protein_g|fmt_dec:USER_DECIMAL_SEPARATOR }}g</strong></span>
+                        <span>C <strong class="text-[var(--text-primary)]">{{ item.carbs_g|fmt_dec:USER_DECIMAL_SEPARATOR }}g</strong></span>
+                        <span>F <strong class="text-[var(--text-primary)]">{{ item.fat_g|fmt_dec:USER_DECIMAL_SEPARATOR }}g</strong></span>
+                        <span>Fiber <strong class="text-[var(--text-primary)]">{{ item.fiber_g|fmt_dec:USER_DECIMAL_SEPARATOR }}g</strong></span>
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+        {% else %}
+        <div class="card-theme p-5 text-center space-y-1">
+            <p class="text-sm font-medium text-[var(--text-primary)]">No weekly meals added yet</p>
+            <p class="text-xs text-[var(--text-muted)]">Tap "+ Add Meal" to start estimating your weekly intake.</p>
+        </div>
+        {% endif %}
+    </div>
+
+    <!-- Section 3: Detailed Nutrient Breakdown (Instant Tabs — No Reveal Animations) -->
+    <div class="section-theme space-y-3">
+        <div class="px-1">
+            <h2 class="text-base font-bold text-[var(--text-primary)]">Nutrient Breakdown (Daily Average)</h2>
+            <p class="text-xs text-[var(--text-muted)]">Approximate coverage against adult daily reference values</p>
+        </div>
+
+        <!-- Segmented Control Tabs -->
+        <div class="card-theme p-1 grid grid-cols-3 gap-1" role="tablist" aria-label="Nutrient breakdown categories">
+            <button type="button" role="tab"
+                @click="activeTab = 'aminos'"
+                :aria-selected="(activeTab === 'aminos').toString()"
+                class="min-h-[44px] rounded-xl text-xs font-semibold transition-colors px-2"
+                :class="activeTab === 'aminos' ? 'bg-[var(--accent-primary)] text-white' : 'text-[var(--text-secondary)] hover:bg-[var(--bg-surface-elevated)]'">
+                Amino Acids
+            </button>
+            <button type="button" role="tab"
+                @click="activeTab = 'micros'"
+                :aria-selected="(activeTab === 'micros').toString()"
+                class="min-h-[44px] rounded-xl text-xs font-semibold transition-colors px-2"
+                :class="activeTab === 'micros' ? 'bg-[var(--accent-primary)] text-white' : 'text-[var(--text-secondary)] hover:bg-[var(--bg-surface-elevated)]'">
+                Vitamins &amp; Minerals
+            </button>
+            <button type="button" role="tab"
+                @click="activeTab = 'fats'"
+                :aria-selected="(activeTab === 'fats').toString()"
+                class="min-h-[44px] rounded-xl text-xs font-semibold transition-colors px-2"
+                :class="activeTab === 'fats' ? 'bg-[var(--accent-primary)] text-white' : 'text-[var(--text-secondary)] hover:bg-[var(--bg-surface-elevated)]'">
+                Fats &amp; Fiber
+            </button>
+        </div>
+
+        <!-- Tab 1: Essential Amino Acids -->
+        <div x-show="activeTab === 'aminos'" class="card-theme divide-y divide-[var(--border-subtle)] overflow-hidden">
+            <div class="p-3.5 bg-[var(--bg-surface-elevated)] flex items-center justify-between gap-2 text-xs">
+                <span class="font-semibold text-[var(--text-primary)]">9 Essential Amino Acids</span>
+                <span class="text-[var(--text-muted)]">WHO/FAO adult ref ({{ summary.reference_weight_kg|fmt_dec:USER_DECIMAL_SEPARATOR }} kg)</span>
+            </div>
+            {% for row in summary.amino_rows %}
+            <div class="p-3.5 space-y-1.5">
+                <div class="flex items-center justify-between gap-2 text-xs tabular-nums">
+                    <span class="font-semibold text-[var(--text-primary)]">{{ row.label }}</span>
+                    <div class="flex items-center gap-2">
+                        <span class="text-[var(--text-muted)]">{{ row.daily_value }} / {{ row.target_value }} {{ row.unit }}</span>
+                        <span class="font-semibold w-10 text-right {% if row.status == 'covered' %}text-[var(--status-success)]{% elif row.status == 'close' %}text-[var(--status-warning)]{% else %}text-[var(--status-danger)]{% endif %}">
+                            {{ row.percent }}%
+                        </span>
+                    </div>
+                </div>
+                <div class="h-1.5 rounded-full bg-[var(--bg-surface-elevated)] overflow-hidden">
+                    <div class="h-full rounded-full {% if row.status == 'covered' %}bg-[var(--status-success)]{% elif row.status == 'close' %}bg-[var(--status-warning)]{% else %}bg-[var(--status-danger)]{% endif %}"
+                        style="width: {{ row.bar_percent }}%;"></div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+
+        <!-- Tab 2: Vitamins & Minerals -->
+        <div x-show="activeTab === 'micros'" style="display: none;" class="space-y-3">
+            <!-- Vitamins -->
+            <div class="card-theme divide-y divide-[var(--border-subtle)] overflow-hidden">
+                <div class="p-3.5 bg-[var(--bg-surface-elevated)] text-xs font-semibold text-[var(--text-primary)]">
+                    Key Vitamins
+                </div>
+                {% for row in summary.vitamin_rows %}
+                <div class="p-3.5 space-y-1.5">
+                    <div class="flex items-center justify-between gap-2 text-xs tabular-nums">
+                        <span class="font-semibold text-[var(--text-primary)]">{{ row.label }}</span>
+                        <div class="flex items-center gap-2">
+                            <span class="text-[var(--text-muted)]">{{ row.daily_value|fmt_dec:USER_DECIMAL_SEPARATOR }} / {{ row.target_value|fmt_dec:USER_DECIMAL_SEPARATOR }} {{ row.unit }}</span>
+                            <span class="font-semibold w-10 text-right {% if row.status == 'covered' %}text-[var(--status-success)]{% elif row.status == 'close' %}text-[var(--status-warning)]{% else %}text-[var(--status-danger)]{% endif %}">
+                                {{ row.percent }}%
+                            </span>
+                        </div>
+                    </div>
+                    <div class="h-1.5 rounded-full bg-[var(--bg-surface-elevated)] overflow-hidden">
+                        <div class="h-full rounded-full {% if row.status == 'covered' %}bg-[var(--status-success)]{% elif row.status == 'close' %}bg-[var(--status-warning)]{% else %}bg-[var(--status-danger)]{% endif %}"
+                            style="width: {{ row.bar_percent }}%;"></div>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+
+            <!-- Minerals -->
+            <div class="card-theme divide-y divide-[var(--border-subtle)] overflow-hidden">
+                <div class="p-3.5 bg-[var(--bg-surface-elevated)] text-xs font-semibold text-[var(--text-primary)]">
+                    Key Minerals
+                </div>
+                {% for row in summary.mineral_rows %}
+                <div class="p-3.5 space-y-1.5">
+                    <div class="flex items-center justify-between gap-2 text-xs tabular-nums">
+                        <span class="font-semibold text-[var(--text-primary)]">{{ row.label }}</span>
+                        <div class="flex items-center gap-2">
+                            <span class="text-[var(--text-muted)]">{{ row.daily_value|fmt_dec:USER_DECIMAL_SEPARATOR }} / {{ row.target_value|fmt_dec:USER_DECIMAL_SEPARATOR }} {{ row.unit }}</span>
+                            <span class="font-semibold w-10 text-right {% if row.status == 'covered' %}text-[var(--status-success)]{% elif row.status == 'close' %}text-[var(--status-warning)]{% else %}text-[var(--status-danger)]{% endif %}">
+                                {{ row.percent }}%
+                            </span>
+                        </div>
+                    </div>
+                    <div class="h-1.5 rounded-full bg-[var(--bg-surface-elevated)] overflow-hidden">
+                        <div class="h-full rounded-full {% if row.status == 'covered' %}bg-[var(--status-success)]{% elif row.status == 'close' %}bg-[var(--status-warning)]{% else %}bg-[var(--status-danger)]{% endif %}"
+                            style="width: {{ row.bar_percent }}%;"></div>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+
+        <!-- Tab 3: Fats & Fiber -->
+        <div x-show="activeTab === 'fats'" style="display: none;" class="card-theme divide-y divide-[var(--border-subtle)] overflow-hidden">
+            <div class="p-3.5 bg-[var(--bg-surface-elevated)] text-xs font-semibold text-[var(--text-primary)]">
+                Fiber &amp; Essential Fats
+            </div>
+            {% for row in summary.fat_fiber_rows %}
+            <div class="p-3.5 space-y-1.5">
+                <div class="flex items-center justify-between gap-2 text-xs tabular-nums">
+                    <span class="font-semibold text-[var(--text-primary)]">{{ row.label }}</span>
+                    <div class="flex items-center gap-2">
+                        <span class="text-[var(--text-muted)]">{{ row.daily_value|fmt_dec:USER_DECIMAL_SEPARATOR }} / {{ row.target_value|fmt_dec:USER_DECIMAL_SEPARATOR }} {{ row.unit }}</span>
+                        <span class="font-semibold w-10 text-right {% if row.status == 'covered' %}text-[var(--status-success)]{% elif row.status == 'close' %}text-[var(--status-warning)]{% else %}text-[var(--status-danger)]{% endif %}">
+                            {{ row.percent }}%
+                        </span>
+                    </div>
+                </div>
+                <div class="h-1.5 rounded-full bg-[var(--bg-surface-elevated)] overflow-hidden">
+                    <div class="h-full rounded-full {% if row.status == 'covered' %}bg-[var(--status-success)]{% elif row.status == 'close' %}bg-[var(--status-warning)]{% else %}bg-[var(--status-danger)]{% endif %}"
+                        style="width: {{ row.bar_percent }}%;"></div>
+                </div>
+            </div>
+            {% endfor %}
+            <div class="p-3.5 flex items-center justify-between text-xs tabular-nums">
+                <span class="text-[var(--text-secondary)]">Total Fat (Daily Avg)</span>
+                <strong class="text-[var(--text-primary)]">{{ summary.daily.fat_g|fmt_dec:USER_DECIMAL_SEPARATOR }} g</strong>
+            </div>
+            <div class="p-3.5 flex items-center justify-between text-xs tabular-nums">
+                <span class="text-[var(--text-secondary)]">Saturated Fat (Daily Avg)</span>
+                <strong class="text-[var(--text-primary)]">{{ summary.daily.saturated_fat_g|fmt_dec:USER_DECIMAL_SEPARATOR }} g</strong>
+            </div>
+            <div class="p-3.5 flex items-center justify-between text-xs tabular-nums">
+                <span class="text-[var(--text-secondary)]">Omega-6 (Daily Avg)</span>
+                <strong class="text-[var(--text-primary)]">{{ summary.daily.omega6_g|fmt_dec:USER_DECIMAL_SEPARATOR }} g</strong>
+            </div>
+        </div>
+    </div>
+
+    <!-- Footer Note on Food Catalog -->
+    <div class="px-1 flex items-center justify-between gap-2 text-xs text-[var(--text-muted)]">
+        <span>Catalog: {{ food_count }} plant-based foods</span>
+        <a href="{% url 'nutrition:food_catalog' %}" class="font-semibold text-accent hover:underline">
+            Browse or Add Custom Food &rarr;
+        </a>
+    </div>
+
+</div>
+{% endblock %}

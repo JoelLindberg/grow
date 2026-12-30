@@ -159,6 +159,9 @@ class ProfileSettingsViewTests(TestCase):
             {
                 "week_start_day": "sunday",
                 "decimal_separator": ".",
+                "height_cm": "182,5",
+                "target_weight_kg": "78,5",
+                "long_term_goals": ["muscle_gain", "cardio"],
             },
         )
         self.assertRedirects(post_res, self.profile_url)
@@ -166,3 +169,24 @@ class ProfileSettingsViewTests(TestCase):
         self.user.profile.refresh_from_db()
         self.assertEqual(self.user.profile.week_start_day, "sunday")
         self.assertEqual(self.user.profile.decimal_separator, ".")
+        self.assertEqual(str(self.user.profile.height_cm), "182.5")
+        self.assertEqual(str(self.user.profile.target_weight_kg), "78.50")
+        self.assertEqual(self.user.profile.long_term_goals, ["muscle_gain", "cardio"])
+        self.assertEqual(self.user.profile.long_term_goal_labels, ["Muscle Gain", "Cardio"])
+
+    def test_profile_goals_validation_rejects_out_of_range_measurements(self):
+        self.client.force_login(self.user)
+        res = self.client.post(
+            self.profile_url,
+            {
+                "week_start_day": "monday",
+                "decimal_separator": ",",
+                "height_cm": "20",
+                "target_weight_kg": "900",
+                "long_term_goals": ["weight_loss"],
+            },
+        )
+        self.assertEqual(res.status_code, 200)
+        self.assertTrue(res.context["form"].errors)
+        self.assertIn("height_cm", res.context["form"].errors)
+        self.assertIn("target_weight_kg", res.context["form"].errors)

@@ -1,0 +1,27 @@
+{% load weight_filters %}
+<div class="card-theme grid grid-cols-3 sm:grid-cols-6 divide-x divide-[var(--border-subtle)] overflow-hidden tabular-nums text-center">
+    <div class="p-3">
+        <span class="text-[10px] uppercase tracking-wider text-[var(--text-muted)] block">Calories</span>
+        <strong class="text-sm sm:text-base text-[var(--text-primary)]">{{ snapshot.calories_kcal }}</strong>
+    </div>
+    <div class="p-3">
+        <span class="text-[10px] uppercase tracking-wider text-[var(--text-muted)] block">Protein</span>
+        <strong class="text-sm sm:text-base text-accent">{{ snapshot.protein_g|fmt_dec:USER_DECIMAL_SEPARATOR }}g</strong>
+    </div>
+    <div class="p-3">
+        <span class="text-[10px] uppercase tracking-wider text-[var(--text-muted)] block">Carbs</span>
+        <strong class="text-sm sm:text-base text-[var(--text-primary)]">{{ snapshot.carbs_g|fmt_dec:USER_DECIMAL_SEPARATOR }}g</strong>
+    </div>
+    <div class="p-3 border-t sm:border-t-0 border-[var(--border-subtle)]">
+        <span class="text-[10px] uppercase tracking-wider text-[var(--text-muted)] block">Fat</span>
+        <strong class="text-sm sm:text-base text-[var(--text-primary)]">{{ snapshot.fat_g|fmt_dec:USER_DECIMAL_SEPARATOR }}g</strong>
+    </div>
+    <div class="p-3 border-t sm:border-t-0 border-[var(--border-subtle)]">
+        <span class="text-[10px] uppercase tracking-wider text-[var(--text-muted)] block">Fiber</span>
+        <strong class="text-sm sm:text-base text-[var(--text-primary)]">{{ snapshot.fiber_g|fmt_dec:USER_DECIMAL_SEPARATOR }}g</strong>
+    </div>
+    <div class="p-3 border-t sm:border-t-0 border-[var(--border-subtle)]">
+        <span class="text-[10px] uppercase tracking-wider text-[var(--text-muted)] block">&Omega;-3</span>
+        <strong class="text-sm sm:text-base text-[var(--text-primary)]">{{ snapshot.omega3_g|fmt_dec:USER_DECIMAL_SEPARATOR }}g</strong>
+    </div>
+</div>

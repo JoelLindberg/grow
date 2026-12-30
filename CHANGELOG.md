@@ -7,6 +7,41 @@ and this project adheres to a simple Major.Minor versioning scheme.
 
 ---
 
+## [0.2-alpha] - 2026-12-30
+
+### Highlights
+- Relaxed weekly plant-based meal planning with nutritional gap detection (amino acids, vitamins, minerals, fats/omega-3, fiber, and macros).
+- Personal body measurements and long-term goal settings on the user profile.
+- Established **weekly-only planning** as the core scope across the entire GROW app.
+
+### Added
+- **Weekly Nutrition Planning (`/nutrition/`)**:
+  - Create and edit recurring weekly meals (`Breakfast`, `Lunch`, `Dinner`, `Snack`, `Shake / Drink`, `Supplements`, `Other`) with an auto-saving **Times per Week** (`1x`–`7x / week`) selector.
+  - Add rough ingredients via a searchable food combobox with typical serving sizes and inline `+`/`-` serving adjusters—no strict daily gram or time-of-day micro-logging.
+  - Pause/enable individual meals to experiment with your weekly estimate without deleting them.
+  - **Daily Average Estimate & Coverage Check**: aggregates active weekly meals (`weekly total ÷ 7`) to show daily calories, protein (against a rough weight- and goal-based target), carbs, fat, fiber, and omega-3, plus a **Potential Gaps** callout for nutrients below 75% of daily reference values.
+  - Instant-switch nutrient breakdown tabs for **All 9 Essential Amino Acids** (WHO/FAO adult reference), **Key Vitamins & Minerals** (14 plant-based essentials including B12, Vitamin D, Iron, Calcium, Zinc, Iodine, Selenium, Folate, Magnesium, Potassium), and **Fats & Fiber**.
+- **Plant-Based Food & Supplement Catalog (`/nutrition/foods/`)**:
+  - Repo-managed core food catalog (`nutrition/data/core_foods.json`) pre-seeded with **41 plant-based staples** (including rolled oats, berries, pumpkin/chia/sunflower/flax/hemp seeds, cashews/walnuts/almonds, tofu, tempeh, red lentils, potatoes, sweet potatoes, fermented cabbage, broccoli, Brussels sprouts, green kale, fortified oat/soy milk, nutritional yeast, and Swedish-standard iodized salt).
+  - Dedicated **Supplements** category with per-serving (`1 tablet / capsule`) entry mode alongside per-100g whole foods, letting users enter exact label values for Omega-3, fats, and all 14 tracked vitamins and minerals.
+  - Create, edit, and delete custom foods and supplements (`is_core=False`) without being overwritten when core foods are synced.
+  - Sync core foods anytime via `python manage.py sync_foods` or the **Sync Core Foods** button in Django Admin.
+- **Dashboard & Navigation Integration**:
+  - Replaced the placeholder Meals card on the Dashboard with a live **Weekly Nutrition** widget showing daily average macros, amino acid completeness status, active meals, and top nutrients to watch.
+  - Added **Nutrition** / **Weekly Nutrition** links to both desktop and mobile navigation menus.
+- **Profile: Body Measurements & Long-Term Goals (`/accounts/profile/`)**:
+  - Added **Height (cm)**, **Long-Term Goal Weight (kg)**, and multi-choice **Long-Term Focus** goals (**Muscle Gain**, **Cardio**, **Weight Loss**), accepting both comma (`,`) and dot (`.`) decimal separators.
+  - Profile goals and body weight automatically inform daily protein and essential amino acid reference targets in Weekly Nutrition.
+
+### Changed
+- **Weekly-Only Planning Scope**: Updated `docs/PRD.md`, `ARCHITECTURE.md`, `docs/user-flows.md`, `AGENTS.md`, and `README.md` to establish weekly-basis planning across both Workouts and Nutrition as a core product constraint feeding long-term goal tracking and future AI feedback.
+
+### Upgrade Notes
+- Apply database migrations (`python manage.py migrate`) after updating so the new profile measurement/goal fields, nutrition tables, and all 41 core plant-based foods are created and seeded automatically.
+- Core foods can be re-synced anytime with `python manage.py sync_foods` or from the **Sync Core Foods** button in Django Admin (`/admin/nutrition/fooditem/`).
+
+---
+
 ## [0.1-alpha] - 2026-12-30
 
 ### Highlights
